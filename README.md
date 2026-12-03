@@ -21,8 +21,8 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
   - **Shapes:** rectangles with rounded corners, ellipses and lines, with fill and border (handy for covering parts of a GIF).
 - **Editor:** drag to move, handles to resize, snapping with guides (canvas edges and center, other layers),
   Figma-style locking, show/hide, reorder, arrow-key nudging and recent colors.
-- **Presets:** as many as you want. Export and import them as `.coffeeless.json` files; an uploaded background file
-  travels inside the export.
+- **Presets:** as many as you want. **Share** copies a link that contains the whole preset (nothing is uploaded
+  anywhere) or downloads it as a `.coffeeless.json` file; **Import** takes either one back.
 - **Diagnostics overlay** (magnifier button) to check what CAM is sending, shown on the Kraken and in the preview.
 
 ## Using it in NZXT CAM
@@ -34,9 +34,19 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
 
 Outside of CAM the editor works the same way, using demo sensor data (the badge in the top bar tells you which one you see).
 
+## Sharing presets
+
+1. In the editor, click **Share** → **Copy link** and post the link wherever you like (a screenshot helps people see it).
+2. Anyone who opens the link in a browser sees the preset and can add it to their presets there.
+3. To use a shared preset in CAM, open the editor in CAM, click **Import** and paste the link.
+
+**Share** → **Download file** saves the preset as a `.coffeeless.json` file instead, which is handy as a backup.
+A background file uploaded from your PC is too big to fit in a link, so links only keep URL backgrounds; the file
+download includes it.
+
 ## Notes
 
-- Presets are stored in CAM's browser storage. Export a backup now and then.
+- Presets are stored in CAM's browser storage. Download a backup file now and then.
 - Background URLs must point directly to the file (for example a `.gif` or `.mp4`), not to a page that contains it.
   Streaming playlists (`.m3u8`) are not supported; download the file and upload it instead.
 - The only external requests are Google Fonts and the background URLs you enter yourself.

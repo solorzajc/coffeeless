@@ -16,7 +16,7 @@ export function createDiagnostics(container, opts) {
     const faces = [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === family);
     if (!faces.length) return '✗';
     if (faces.some((f) => f.status === 'loaded')) return '✓';
-    return faces.some((f) => f.status === 'error') ? '✗' : '…';
+    return faces.some((f) => f.status === 'error') ? '✗' : '◌';
   };
   let timer = null;
   function draw() {
@@ -27,7 +27,9 @@ export function createDiagnostics(container, opts) {
     const d = opts.getLastData() || {};
     const ago = lastAt ? Math.round((Date.now() - lastAt) / 1000) : null;
     const fonts = [...new Set(p.layers.filter((l) => l.font).map((l) => l.font))];
-    const bg = p.bg.source === 'none' ? 'color only' : ms.error ? '✗ error' : ms.ok ? '✓' : '… loading';
+    const hasMedia = p.bg.source === 'url' ? !!p.bg.url : p.bg.source === 'local' && !!p.bg.mediaId;
+    // ✓ loaded · ✗ failed · ◌ still loading
+    const bg = p.bg.source === 'none' ? 'color only' : !hasMedia ? 'nothing loaded' : ms.error ? '✗ error' : ms.ok ? '✓ loaded' : '◌ loading';
     // font size relative to the container's side (≈5.5 %: 13 px at 240 px)
     const side = Math.min(container.clientWidth || innerWidth, container.clientHeight || innerHeight);
     el.style.fontSize = Math.max(9, side * 0.055) + 'px';

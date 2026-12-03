@@ -4,6 +4,7 @@ import { createRenderer, ensureFont, resolveMediaUrl, availableWeights } from '.
 import { icon as svgIcon } from './icons.js';
 import { createDiagnostics } from './diag.js';
 import { createFontPicker } from './fontpicker.js';
+import { presetToLink, shareCodeFrom, presetFromCode } from './share.js';
 import { METRICS, metricById, formatsFor, CLOCKS, clockById } from './sensors.js';
 
 
@@ -42,14 +43,15 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   const presetSelect = h('select', { class: 'preset-select', onchange: (e) => switchPreset(e.target.value) });
   const nameInput = h('input', { type: 'text', class: 'preset-name', hidden: true, maxlength: 60, 'aria-label': 'Preset name' });
   const presetActions = h('div', { class: 'preset-actions' });
-  const barMsg = h('span', { class: 'bar-msg', role: 'status' });
+  // Notifications ("Link copied", errors…) appear as a toast at the bottom of the window.
+  const toastHost = h('div', { class: 'toast-host', role: 'status', 'aria-live': 'polite' });
   const liveBadge = h('span', { class: 'badge' });
   const header = h('header', {},
     h('div', { class: 'brand' }, h('b', {}, 'coffeeless')),
-    h('div', { class: 'preset-bar' }, presetSelect, nameInput, presetActions, barMsg),
+    h('div', { class: 'preset-bar' }, presetSelect, nameInput, presetActions),
     liveBadge,
   );
-  const importInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: doImport });
+  const importInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: doImportFile });
 
   const stage = h('div', { class: 'stage' });
   const frame = h('div', { class: 'frame', style: `width:${PREVIEW}px;height:${PREVIEW}px` });
@@ -77,7 +79,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     return b;
   }
   const toolbar = h('div', { class: 'toolbar', role: 'toolbar' },
-    toolToggle('magnet', 'Snapping', 'Snap to the canvas and other layers (Alt inverts it)', magnet, (v) => { magnet = v; savePref('magnet', v); }),
+    toolToggle('magnet', 'Snapping', 'Snap to the canvas and other layers. Hold Alt while dragging to skip it (or to use it while it is off)', magnet, (v) => { magnet = v; savePref('magnet', v); }),
     toolToggle('guide', 'Round guide', 'Edge of the round screen (editor only)', !guide.hidden, (v) => { guide.hidden = !v; savePref('guide', v); }),
     toolToggle('diag', 'Diagnostics', 'Shown on the Kraken and in this preview', !!state.debug, (v) => { state.debug = v; commit(); }),
     h('span', { class: 'tool-sep' }),
@@ -111,7 +113,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     propsPanel,
   );
 
-  app.append(header, h('main', {}, stage, side), importInput);
+  app.append(header, h('main', {}, stage, side), importInput, toastHost);
 
   const renderer = createRenderer(frame, { onMediaStatus: showMediaStatus });
   frame.insertBefore(renderer.canvas, guide);
@@ -158,20 +160,46 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     state.presets.push(p);
     switchPreset(p.id);
   }
-  // Bar: normal mode, renaming, or confirming a delete.
+  // Bar modes: normal, rename, delete (confirm), share (copy a link or download the file), import (paste a link or
+  // JSON, or pick a file) and incoming (a share link was opened: offer to add it).
   let barMode = 'normal';
+  let shareUrl = ''; // shown only when copying to the clipboard failed, so it can be copied by hand
+  let incoming = null; // { preset, error } from a share link in the address
+  const linkInput = h('input', { type: 'text', class: 'link-input', spellcheck: false, autocomplete: 'off' });
+  linkInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && barMode === 'import') importText();
+    else if (e.key === 'Escape') setBarMode('normal');
+  });
   let msgT;
-  function say(text, kind = '') {
+  // kind: 'ok' (green), 'err' (red) or '' (neutral). One toast at a time; click to dismiss.
+  function say(text, kind = '', ms = 5000) {
     clearTimeout(msgT);
-    barMsg.textContent = text;
-    barMsg.className = 'bar-msg ' + kind;
-    if (text) msgT = setTimeout(() => (barMsg.textContent = ''), 5000);
+    const old = toastHost.firstChild;
+    if (old) old.remove();
+    if (!text) return;
+    const t = h('div', { class: 'toast ' + kind, onclick: () => t.remove() },
+      h('span', { class: 'toast-ico' }, kind === 'ok' ? '✓' : kind === 'err' ? '!' : 'i'), h('span', {}, text));
+    toastHost.append(t);
+    msgT = setTimeout(() => (t.classList.add('out'), setTimeout(() => t.remove(), 200)), ms);
   }
   function renderPresetBar() {
     presetActions.innerHTML = '';
-    presetSelect.hidden = barMode === 'rename';
+    presetSelect.hidden = !['normal', 'delete'].includes(barMode);
     nameInput.hidden = barMode !== 'rename';
-    if (barMode === 'rename')
+    if (barMode === 'share') {
+      Object.assign(linkInput, { value: shareUrl, readOnly: true, placeholder: '' });
+      put(presetActions, shareUrl ? linkInput : null, btn('Copy link', copyLink, 'primary'), btn('Download file', doExport),
+        btn('Close', () => setBarMode('normal')));
+    } else if (barMode === 'import') {
+      Object.assign(linkInput, { value: '', readOnly: false, placeholder: 'Paste a link or JSON' });
+      put(presetActions, linkInput, btn('Import', importText, 'primary'), btn('From file…', () => importInput.click()),
+        btn('Cancel', () => setBarMode('normal')));
+    } else if (barMode === 'incoming')
+      put(presetActions,
+        h('span', { class: 'incoming-q' }, `Shared preset “${incoming.preset.name}”`),
+        btn('Add to my presets', acceptIncoming, 'primary'),
+        btn('Ignore', () => ((incoming = null), setBarMode('normal'))));
+    else if (barMode === 'rename')
       put(presetActions, btn('Save', finishRename, 'primary'), btn('Cancel', () => endRename(false)));
     else if (barMode === 'delete')
       put(presetActions,
@@ -184,8 +212,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
         btn('Duplicate', () => (addPreset({ ...clone(preset), id: uid(), name: preset.name + ' (copy)' }), startRename())),
         btn('Rename', startRename),
         btn('Delete', () => (state.presets.length === 1 ? say('You need at least one preset.', 'err') : setBarMode('delete')), 'danger'),
-        btn('Export', doExport),
-        btn('Import', () => importInput.click()));
+        btn('Share', () => ((shareUrl = ''), setBarMode('share'))),
+        btn('Import', startImport));
   }
   function setBarMode(m) {
     barMode = m;
@@ -218,28 +246,99 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     state.presets = state.presets.filter((p) => p.id !== preset.id);
     barMode = 'normal';
     switchPreset(state.presets[0].id);
-    say(`Deleted “${name}”.`);
+    say(`Deleted “${name}”.`, 'ok');
   }
   async function doExport() {
     const data = await exportPreset(preset);
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: `${slug(preset.name)}.coffeeless.json` });
+    download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${slug(preset.name)}.coffeeless.json`);
+    if (barMode === 'share') setBarMode('normal');
+  }
+  function download(blob, name) {
+    const a = h('a', { href: URL.createObjectURL(blob), download: name });
     document.body.append(a);
     a.click();
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  async function doImport(e) {
+  async function doImportFile(e) {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
     try {
       const p = await importPreset(JSON.parse(await file.text()));
+      setBarMode('normal');
       addPreset(p);
+      say(`Imported “${p.name}”.`, 'ok');
     } catch (err) {
       say('Could not import: ' + err.message, 'err');
     }
   }
-
+  function startImport() {
+    setBarMode('import');
+    linkInput.focus();
+  }
+  // Import from what was pasted: a share link (or its code) or the JSON of an exported preset.
+  async function importText() {
+    const t = linkInput.value.trim();
+    if (!t) return linkInput.focus();
+    try {
+      const code = shareCodeFrom(t);
+      let json;
+      if (code) json = await presetFromCode(code);
+      else if (t.startsWith('{')) json = JSON.parse(t);
+      else throw new Error('paste a coffeeless share link or the contents of a .coffeeless.json file');
+      const p = await importPreset(json);
+      setBarMode('normal');
+      addPreset(p);
+      say(`Imported “${p.name}”.`, 'ok');
+    } catch (err) {
+      say('Could not import: ' + err.message, 'err', 8000);
+    }
+  }
+  // The link holds the whole preset (nothing is uploaded anywhere) and points at this same page.
+  async function copyLink() {
+    let link;
+    try {
+      link = await presetToLink(preset, location.origin + location.pathname);
+    } catch (err) {
+      return say('Could not create the link: ' + err.message, 'err');
+    }
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(link.url);
+      ok = true;
+    } catch {}
+    const note = link.droppedFile ? ' It doesn\'t include the uploaded background file; use Download file for that.' : '';
+    if (ok) {
+      setBarMode('normal');
+      return say('Link copied.' + note, 'ok', note ? 10000 : 4000);
+    }
+    // no clipboard access (it may be blocked inside CAM): show the link so it can be copied by hand
+    shareUrl = link.url;
+    renderPresetBar();
+    linkInput.focus();
+    linkInput.select();
+    say('Press Ctrl+C to copy the link.' + note, '', 15000);
+  }
+  async function acceptIncoming() {
+    const p = incoming.preset;
+    incoming = null;
+    setBarMode('normal');
+    addPreset(p);
+    say(`Added “${p.name}”.`, 'ok');
+  }
+  // A share link opened in the browser: decode it, then ask before adding it (opening it twice must not duplicate).
+  async function checkIncoming() {
+    const code = shareCodeFrom(location.hash);
+    if (!code) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      incoming = { preset: await importPreset(await presetFromCode(code)) };
+      setBarMode('incoming');
+    } catch (err) {
+      say('Could not open the shared preset: ' + err.message, 'err', 10000);
+    }
+  }
   // ---------- background ----------
   function renderBg() {
     const bg = preset.bg;
@@ -917,6 +1016,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     commit();
   }
   refreshAll();
+  checkIncoming();
+  addEventListener('hashchange', checkIncoming);
   liveBadge.textContent = hasRealData() ? LIVE_TEXT : DEMO_TEXT;
 }
 
