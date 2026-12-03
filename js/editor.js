@@ -5,7 +5,7 @@ import { icon as svgIcon } from './icons.js';
 import { createDiagnostics } from './diag.js';
 import { createFontPicker } from './fontpicker.js';
 import { presetToLink, shareCodeFrom, presetFromCode } from './share.js';
-import { METRICS, metricById, formatsFor, CLOCKS, clockById } from './sensors.js';
+import { METRICS, metricById, formatsFor, CLOCKS, clockById, alertMetricOf, alertUnit, alertRange, alertValue, activeAlertIndex, shadowedAlerts, withMetric } from './sensors.js';
 
 
 const PREVIEW = 360; // on-screen px for the preview
@@ -123,8 +123,11 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   });
 
   // ---------- data ----------
+  let lastD = {};
   onData((d, real) => {
+    lastD = d || {};
     renderer.setData(d);
+    alertsWin?.draw();
     liveBadge.textContent = real ? LIVE_TEXT : DEMO_TEXT;
     liveBadge.classList.toggle('live', real);
     requestAnimationFrame(drawSelection);
@@ -406,7 +409,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       layerList.append(
         h('div', { class: 'layer' + (l.id === selectedId ? ' sel' : '') + (l.visible === false ? ' hidden-layer' : ''), onclick: () => selectLayer(l.id) },
           h('span', { class: 'ico' }, svgIcon(iconOf(l))),
-          h('span', { class: 'lname' }, labelOf(l)),
+          h('span', { class: 'lname' }, labelOf(l), l.alerts?.length ? h('span', { class: 'has-alerts', title: 'Has alerts' }, svgIcon('bell')) : null),
           ibtn(l.visible === false ? 'eyeOff' : 'eye', l.visible === false ? 'Show' : 'Hide', () => ((l.visible = l.visible === false), commit({ list: true }))),
           ibtn(l.locked ? 'lock' : 'unlock', l.locked ? 'Unlock' : 'Lock', () => ((l.locked = !l.locked), commit({ list: true, props: l.id === selectedId }))),
           ibtn('up', 'Move up', () => move(idx, 1)),
@@ -527,6 +530,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
         btn('Center vertically', () => ((l.y = preset.size / 2), commit({ props: true }))),
       ),
     );
+    put(propsPanel, alertsEntry(l));
     // "Advanced" always last, collapsed when the selected layer changes
     if (l.type === 'sensor' || l.type === 'clock')
       put(propsPanel,
@@ -539,6 +543,210 @@ export function startEditor({ onData, hasRealData, getLastData }) {
           ),
         ),
       );
+  }
+
+  // ---------- alerts ----------
+  // Edited in a window of their own; the properties panel only shows a one-line entry. The window has its own preview
+  // fed with a simulated reading ("Try a value"), so the design can be seen at any value, sensor text included.
+  // The first alert that matches (top to bottom) wins; rows are reordered by dragging the grip.
+  const ALERT_COLORS = { above: '#e5484d', below: '#3b82f6', between: '#f5a524' };
+  const ALERT_PREVIEW = 200;
+  let alertsWin = null; // { draw, close } while the window is open
+
+  function alertsEntry(l) {
+    const n = l.alerts?.length || 0;
+    return h('div', { class: 'alerts-entry' },
+      svgIcon('bell'),
+      h('span', {}, 'Alerts'),
+      h('span', { class: 'muted' }, n ? `· ${n} ${n === 1 ? 'rule' : 'rules'}` : '· none'),
+      h('span', { class: 'grow' }),
+      btn(n ? 'Edit alerts' : 'Add alerts', () => openAlerts(l)));
+  }
+
+  function openAlerts(l) {
+    alertsWin?.close();
+    l.alerts ||= [];
+    let value = null; // simulated reading, in the watched metric's unit
+    let rows = [];
+
+    const previewBox = h('div', { class: 'alerts-preview' });
+    const mini = createRenderer(previewBox);
+    const range = h('input', { type: 'range', step: 1, 'aria-label': 'Try a value' });
+    const valLabel = h('span', { class: 'sim-val' });
+    range.addEventListener('input', () => ((value = +range.value), draw()));
+    const watchSlot = h('div');
+    const list = h('div', { class: 'alert-list' });
+    const hint = h('p', { class: 'muted small' }, 'First match wins, top to bottom · drag ', svgIcon('grip'), ' to reorder');
+    const only = h('input', { type: 'checkbox', checked: !!l.alertOnly, onchange: (e) => { l.alertOnly = e.target.checked; commit(); } });
+    const closeBtn = h('button', { type: 'button', class: 'aicon close', 'aria-label': 'Close', title: 'Close', onclick: () => close() }, svgIcon('x'));
+    const back = h('div', { class: 'modal-back' });
+    back.addEventListener('pointerdown', (e) => e.target === back && close());
+    const dialog = h('div', { class: 'modal', role: 'dialog', 'aria-label': 'Alerts for ' + labelOf(l) },
+      h('div', { class: 'modal-head' }, svgIcon('bell'), h('b', {}, 'Alerts'), h('span', { class: 'muted' }, '· ' + labelOf(l)),
+        h('span', { class: 'grow' }), closeBtn),
+      h('div', { class: 'modal-body' },
+        h('div', { class: 'alerts-left' },
+          previewBox,
+          h('div', { class: 'flabel' }, 'Try a value'),
+          h('div', { class: 'sim-row' }, range, valLabel),
+          h('small', { class: 'muted' }, 'Only in this preview. Your Kraken keeps showing real data.')),
+        h('div', { class: 'alerts-right' },
+          watchSlot, hint, list,
+          btn('+ Add alert', () => addAlert(l)),
+          h('label', { class: 'check' }, only, 'Only show this layer during an alert'))));
+    back.append(dialog);
+    document.body.append(back);
+    alertsWin = { draw, close, rebuild };
+    rebuild();
+    closeBtn.focus();
+
+    function close() {
+      mini.destroy();
+      back.remove();
+      alertsWin = null;
+      commit({ props: true });
+    }
+
+    // Structure changed (metric, alert added/removed/reordered, condition type): rebuild the controls.
+    function rebuild() {
+      const metric = alertMetricOf(l);
+      const unit = alertUnit(metric);
+      const [min, max] = alertRange(metric);
+      const groups = [...new Set(METRICS.map((m) => m.group))];
+      watchSlot.replaceChildren(field('Watch', h('select', {
+        onchange: (e) => { l.alertMetric = e.target.value || null; value = null; commit(); rebuild(); },
+      },
+        l.type === 'sensor' ? h('option', { value: '', selected: !l.alertMetric }, `This sensor (${metricById(l.metric).label})`) : null,
+        ...groups.map((g) => h('optgroup', { label: g }, ...METRICS.filter((m) => m.group === g)
+          .map((m) => h('option', { value: m.id, selected: l.alertMetric === m.id || (!l.alertMetric && l.type !== 'sensor' && m.id === metric) }, m.label)))))));
+      if (value === null) value = Math.round(Math.min(max, Math.max(min, alertValue(metric, lastD) ?? (min + max) / 2)));
+      Object.assign(range, { min, max, value });
+      rows = l.alerts.map((a) => alertRow(a, unit));
+      list.replaceChildren(...rows.map((r) => r.el));
+      hint.hidden = l.alerts.length < 2;
+      draw();
+    }
+
+    // Values changed or new data arrived: redraw the preview with the simulated reading and mark the rows.
+    function draw() {
+      const metric = alertMetricOf(l);
+      valLabel.textContent = `${value} ${alertUnit(metric)}`;
+      const data = withMetric(lastD, metric, value);
+      mini.setPreset(preset);
+      mini.setScale(ALERT_PREVIEW);
+      mini.setData(data);
+      const order = rows.map((r) => r.el._alert);
+      const win = activeAlertIndex({ ...l, alerts: order }, data);
+      const shadow = shadowedAlerts(order);
+      const sorting = list.classList.contains('sorting'); // row heights must not change mid-drag
+      rows.forEach((r, i) => {
+        r.el.classList.toggle('on', i === win);
+        r.el.classList.toggle('dead', shadow[i] >= 0);
+        if (sorting) return;
+        r.warn.hidden = shadow[i] < 0;
+        if (shadow[i] >= 0) r.warn.textContent = `Never wins: alert ${shadow[i] + 1} above it already covers this range`;
+      });
+    }
+
+    function alertRow(a, unit) {
+      const changed = () => (commit(), draw());
+      const num = (key) => h('input', {
+        type: 'number', class: 'anum', value: a[key], step: 'any',
+        onchange: (e) => { const v = parseFloat(e.target.value); if (!Number.isNaN(v)) (a[key] = v), changed(); },
+      });
+      const op = h('select', {
+        class: 'aop',
+        onchange: (e) => { a.op = e.target.value; if (a.op === 'between' && a.b == null) a.b = a.a + 10; commit(); rebuild(); },
+      }, ...[['above', 'Above'], ['below', 'Below'], ['between', 'Between']].map(([v, t]) => h('option', { value: v, selected: a.op === v }, t)));
+      const colorIn = h('input', {
+        type: 'color', class: 'acolor', value: a.color, 'aria-label': 'Alert color', title: 'Color',
+        oninput: (e) => ((a.color = e.target.value), changed()),
+        onchange: (e) => pushRecentColor(e.target.value),
+      });
+      const blink = h('button', {
+        type: 'button', class: 'aicon blink' + (a.blink ? ' on' : ''), 'aria-label': 'Blink', 'aria-pressed': String(!!a.blink), title: 'Blink',
+        onclick: () => { a.blink = !a.blink; blink.classList.toggle('on', a.blink); blink.setAttribute('aria-pressed', String(a.blink)); changed(); },
+      }, svgIcon('bolt'));
+      const del = h('button', {
+        type: 'button', class: 'aicon del', 'aria-label': 'Delete alert', title: 'Delete',
+        onclick: () => { l.alerts.splice(l.alerts.indexOf(a), 1); commit(); rebuild(); },
+      }, svgIcon('trash'));
+      const line = h('div', { class: 'alert-line' },
+        h('span', { class: 'adot', title: 'Active now' }),
+        h('span', { class: 'grip', title: 'Drag to reorder' }, svgIcon('grip')),
+        op, num('a'), a.op === 'between' ? h('span', { class: 'unit' }, '–') : null, a.op === 'between' ? num('b') : null,
+        h('span', { class: 'unit' }, unit), colorIn, blink, del);
+      const warn = h('div', { class: 'alert-warn', hidden: true });
+      const el = h('div', { class: 'alert' }, line, warn);
+      el._alert = a;
+      return { el, warn };
+    }
+
+    // Drag by the grip: the row lifts and follows the pointer while the others slide out of its way (transforms
+    // only, the DOM stays put). The badges and the preview follow the new order live; it is saved on release.
+    let drag = null;
+    list.addEventListener('pointerdown', (e) => {
+      const grip = e.target.closest('.grip');
+      if (!grip) return;
+      const items = rows.map((r) => r.el);
+      const el = grip.closest('.alert');
+      const from = items.indexOf(el);
+      const rects = items.map((r) => r.getBoundingClientRect());
+      const step = rects[from].height + (items.length > 1 ? rects[1].top - rects[0].bottom : 0);
+      drag = { el, items, from, to: from, rects, step, y0: e.clientY, rows0: rows };
+      el.classList.add('lifted');
+      list.classList.add('sorting');
+      list.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    list.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const { el, items, from, rects, step } = drag;
+      // The row stays inside the list, but the target slot follows the pointer itself, so going past either end
+      // always reaches the first or last slot (even when rows have different heights).
+      const raw = e.clientY - drag.y0;
+      const dy = clamp(raw, rects[0].top - rects[from].top, rects.at(-1).bottom - rects[from].bottom);
+      el.style.transform = `translateY(${dy}px)`;
+      const mid = rects[from].top + rects[from].height / 2 + raw;
+      const to = items.filter((r, i) => i !== from && rects[i].top + rects[i].height / 2 < mid).length;
+      items.forEach((r, i) => {
+        if (i === from) return;
+        const shift = from < to && i > from && i <= to ? -step : to < from && i >= to && i < from ? step : 0;
+        r.style.transform = shift ? `translateY(${shift}px)` : '';
+      });
+      if (to === drag.to) return;
+      drag.to = to;
+      const order = drag.rows0.filter((r, i) => i !== from);
+      order.splice(to, 0, drag.rows0[from]);
+      rows = order;
+      l.alerts = rows.map((r) => r.el._alert);
+      draw();
+    });
+    const endDragRow = () => {
+      if (!drag) return;
+      drag = null;
+      list.classList.remove('sorting');
+      l.alerts = rows.map((r) => r.el._alert);
+      commit();
+      rebuild();
+    };
+    list.addEventListener('pointerup', endDragRow);
+    list.addEventListener('pointercancel', endDragRow);
+  }
+
+  // New alerts land where they make sense: an "above" goes before every "above" with a lower threshold.
+  function addAlert(l) {
+    const [min, max] = alertRange(alertMetricOf(l));
+    const aboves = l.alerts.filter((a) => a.op === 'above').map((a) => a.a);
+    // round numbers: a 1-2-5 step near a tenth of the range, first threshold at about 60 %
+    const raw = (max - min) / 10, mag = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw * 0.75);
+    const value = aboves.length ? Math.min(max, Math.max(...aboves) + step) : Math.round((min + (max - min) * 0.6) / step) * step;
+    const a = { op: 'above', a: value, b: value + step, color: ALERT_COLORS.above, blink: false };
+    const i = l.alerts.findIndex((x) => x.op === 'above' && x.a < value);
+    l.alerts.splice(i < 0 ? l.alerts.length : i, 0, a);
+    commit();
+    alertsWin?.rebuild();
   }
 
   function renderBgProps() {
@@ -812,7 +1020,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     const canvasT = () => [{ v: 0, w: W_CANVAS, span: full }, { v: size / 2, w: W_CENTER, span: full }, { v: size, w: W_CANVAS, span: full }];
     const tx = canvasT(), ty = canvasT();
     for (const o of preset.layers) {
-      if (o.id === l.id || o.visible === false) continue;
+      if (o.id === l.id || o.visible === false || renderer.nodeFor(o.id)?.style.display === 'none') continue;
       const b = worldBox(o);
       if (!b) continue;
       for (const v of [b.x0, (b.x0 + b.x1) / 2, b.x1]) if (inside(v)) tx.push({ v, w: W_LAYER, span: [b.y0, b.y1] });
@@ -951,6 +1159,10 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   }, { passive: false });
 
   addEventListener('keydown', (e) => {
+    if (alertsWin) {
+      if (e.key === 'Escape') alertsWin.close();
+      return; // the alerts window is open: no canvas shortcuts (Delete must not remove the layer behind it)
+    }
     if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
     const d = e.shiftKey ? 10 : 1;
     const moves = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
@@ -990,7 +1202,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       return;
     }
     const l = selected();
-    const b = l && l.visible !== false && localBox(l);
+    const b = l && l.visible !== false && renderer.nodeFor(l.id)?.style.display !== 'none' && localBox(l);
     if (!b) return (selBox.hidden = true);
     // the box is drawn rotated with the layer, right over its local box (the same one snapping uses)
     const k = PX(), a = rad(l.rotate);

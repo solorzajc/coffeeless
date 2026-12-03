@@ -1,6 +1,6 @@
 // Draws a preset into a container. Used by both the Kraken screen and the editor preview.
 import { getMedia } from './state.js';
-import { formatMetric, formatClock } from './sensors.js';
+import { formatMetric, formatClock, activeAlertIndex } from './sensors.js';
 import { FONT_CATALOG } from './fonts.js';
 
 const loadedFonts = new Set();
@@ -143,7 +143,6 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
     el.style.top = l.y + 'px';
     el.style.transform = `translate(-50%, -50%) rotate(${l.rotate || 0}deg)`;
     el.style.opacity = l.opacity ?? 1;
-    el.style.display = l.visible === false ? 'none' : '';
     if (l.type === 'shape') {
       const kind = l.shape || 'rect';
       // a line only uses the layer opacity (no separate fill opacity)
@@ -171,6 +170,21 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
       el.style.paintOrder = 'stroke fill';
       el.style.textShadow = l.shadow ? `0 0 ${l.shadow}px ${l.shadowColor}, 0 ${Math.ceil(l.shadow / 3)}px ${l.shadow}px ${l.shadowColor}` : 'none';
     }
+    applyAlert(el, l);
+  }
+
+  // Alerts: the first matching one (top to bottom) can recolor the layer and make it blink; with alertOnly the
+  // layer is only shown while some alert matches. Runs on every data update, so it always starts from the base style.
+  function applyAlert(el, l) {
+    const i = activeAlertIndex(l, data);
+    const a = i >= 0 ? l.alerts[i] : null;
+    const color = a ? a.color : null;
+    if (l.type === 'shape') {
+      const line = (l.shape || 'rect') === 'line';
+      el.style.background = hexA(color || l.fill, line ? 1 : l.fillOpacity ?? 1);
+    } else el.style.color = color || l.color;
+    el.classList.toggle('cl-blink', !!a?.blink);
+    el.style.display = l.visible === false || (l.alertOnly && !a) ? 'none' : '';
   }
 
   function textOf(l) {
@@ -186,7 +200,7 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
     }
   }
   // Clocks tick on their own, even when CAM sends no data.
-  setInterval(() => refreshLive(['clock']), 1000);
+  const clockTimer = setInterval(() => refreshLive(['clock']), 1000);
 
   function setPreset(p) {
     preset = p;
@@ -213,9 +227,19 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
   function setData(d) {
     data = d || {};
     refreshLive(['sensor']);
+    refreshAlerts();
+  }
+  function refreshAlerts() {
+    if (!preset) return;
+    for (const l of preset.layers) if (l.alerts?.length) {
+      const el = nodes.get(l.id);
+      if (el) applyAlert(el, l);
+    }
   }
 
-  return { canvas, setPreset, setData, setScale, nodeFor: (id) => nodes.get(id), mediaStatus: () => mediaStatus };
+
+  return { canvas, setPreset, setData, setScale, nodeFor: (id) => nodes.get(id), mediaStatus: () => mediaStatus,
+    destroy: () => (clearInterval(clockTimer), objectUrl && URL.revokeObjectURL(objectUrl), canvas.remove()) };
 }
 
 function hexA(hex, a) {

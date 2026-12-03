@@ -134,6 +134,84 @@ export function formatsFor(kind) {
   return FORMATS[kind] || [];
 }
 
+// ---------- alerts ----------
+// Alerts compare a metric in its natural unit: °C, %, MHz, W (RAM: percent; total RAM: MB).
+const ALERT_UNITS = { temp: '°C', percent: '%', ram: '%', freq: 'MHz', power: 'W', ramsize: 'MB' };
+const ALERT_RANGES = { temp: [20, 110], percent: [0, 100], ram: [0, 100], freq: [0, 6000], power: [0, 400], ramsize: [0, 65536] };
+export const alertUnit = (metricId) => ALERT_UNITS[metricById(metricId).kind] || '';
+export const alertRange = (metricId) => ALERT_RANGES[metricById(metricId).kind] || [0, 100];
+// The metric an alert watches: a sensor watches itself unless told otherwise; other layers default to CPU temp.
+export const alertMetricOf = (layer) => layer.alertMetric || (layer.type === 'sensor' ? layer.metric : 'cpu_temp');
+
+export function alertValue(metricId, data) {
+  const m = metricById(metricId);
+  let v;
+  try {
+    v = m.get(data || {});
+  } catch {
+    return null;
+  }
+  if (v && typeof v === 'object') v = v.pct;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+// Copy of `data` with one metric forced to `v` (in its alert unit), so a preview can show "what if" values.
+const SETTERS = {
+  cpu_temp: (d, v) => (cpu(d).temperature = v),
+  cpu_load: (d, v) => (cpu(d).load = v / 100),
+  cpu_freq: (d, v) => (cpu(d).frequency = v),
+  cpu_power: (d, v) => (cpu(d).power = v),
+  gpu_temp: (d, v) => (gpu(d).temperature = v),
+  gpu_load: (d, v) => (gpu(d).load = v / 100),
+  gpu_freq: (d, v) => (gpu(d).frequency = v),
+  gpu_power: (d, v) => (gpu(d).power = v),
+  liquid_temp: (d, v) => ((d.kraken ||= {}).liquidTemperature = v),
+  ram_used: (d, v) => (ramOf(d).inUse = (v / 100) * ramOf(d).totalSize),
+  ram_free: (d, v) => (ramOf(d).inUse = (1 - v / 100) * ramOf(d).totalSize),
+  ram_total: (d, v) => (ramOf(d).totalSize = v),
+};
+const cpu = (d) => ((d.cpus ||= [{}])[0] ||= {});
+const gpu = (d) => ((d.gpus ||= [{}])[0] ||= {});
+const ramOf = (d) => ((d.ram ||= {}).totalSize ||= 16384, d.ram);
+export function withMetric(data, metricId, v) {
+  const d = JSON.parse(JSON.stringify(data || {}));
+  SETTERS[metricId]?.(d, v);
+  return d;
+}
+
+export function alertMatches(a, v) {
+  if (a.op === 'below') return v < a.a;
+  if (a.op === 'between') return v >= Math.min(a.a, a.b) && v <= Math.max(a.a, a.b);
+  return v > a.a;
+}
+
+// First alert that matches, top to bottom (index), or -1.
+export function activeAlertIndex(layer, data) {
+  if (!layer.alerts?.length) return -1;
+  const metric = alertMetricOf(layer);
+  const v = alertValue(metric, data);
+  if (v === null) return -1;
+  return layer.alerts.findIndex((a) => alertMatches(a, v));
+}
+
+// Range [lo, hi] an alert covers; used to spot alerts that can never win.
+function alertSpan(a) {
+  if (a.op === 'below') return [-Infinity, a.a];
+  if (a.op === 'between') return [Math.min(a.a, a.b), Math.max(a.a, a.b)];
+  return [a.a, Infinity];
+}
+// For each alert: the index of an earlier alert that already covers its whole range (so it never wins), or -1.
+export function shadowedAlerts(alerts) {
+  return alerts.map((a, i) => {
+    const [lo, hi] = alertSpan(a);
+    for (let j = 0; j < i; j++) {
+      const [l2, h2] = alertSpan(alerts[j]);
+      if (l2 <= lo && h2 >= hi) return j;
+    }
+    return -1;
+  });
+}
+
 export function formatMetric(layer, data) {
   const m = metricById(layer.metric);
   const list = formatsFor(m.kind);

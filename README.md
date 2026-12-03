@@ -19,6 +19,10 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
   - **Text** in any [Google Fonts](https://fonts.google.com/) family (searchable picker with live preview, only the real weights
     of each font), plus size, color, letter spacing, outline and shadow.
   - **Shapes:** rectangles with rounded corners, ellipses and lines, with fill and border (handy for covering parts of a GIF).
+- **Alerts:** any layer can react to a sensor. Add rules such as *above 70 °C → orange*, *above 85 °C → red and blink*
+  or *below 10 % free memory → red*; the first rule that matches (top to bottom, drag to reorder) wins. A layer can also be
+  shown only while an alert is active, for example a "HOT" label. Alerts are edited in their own window, with a preview
+  where *Try a value* simulates the sensor.
 - **Editor:** drag to move, handles to resize, snapping with guides (canvas edges and center, other layers),
   Figma-style locking, show/hide, reorder, arrow-key nudging and recent colors.
 - **Presets:** as many as you want. **Share** copies a link that contains the whole preset (nothing is uploaded
@@ -51,13 +55,25 @@ download includes it.
   Streaming playlists (`.m3u8`) are not supported; download the file and upload it instead.
 - The only external requests are Google Fonts and the background URLs you enter yourself.
 
+## Troubleshooting
+
+- **Blank screen right after an update.** CAM may briefly mix cached files from the old version with new ones.
+  It fixes itself within about 10 minutes. If it doesn't, close CAM completely (including the tray icon) and delete the
+  folder `%APPDATA%\NZXT CAM\Cache`. That folder only holds downloaded copies of web pages; your settings and presets
+  are kept.
+- **Nothing changes on the Kraken.** Open the diagnostics (magnifier button) to see whether CAM is sending data and
+  which preset the Kraken is showing.
+
 ## Running it locally
 
-There is nothing to install or build. Serve the repository root with any static server:
+There is nothing to install or build. From the repository root, run the included dev server (Python 3, no packages):
 
 ```
-python -m http.server 8765
+python tools/serve.py 8765
 ```
+
+It is the same as `python -m http.server`, but tells the browser not to cache anything. Plain static servers send no
+cache headers, so CAM may keep old copies of some files and mix them with new ones, which leaves the screen blank.
 
 - Editor: <http://localhost:8765/>
 - Kraken view: <http://localhost:8765/?kraken=1> (in a 240×240 window). Add `&debug=1` to show diagnostics.
