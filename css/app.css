@@ -9,20 +9,20 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-/* `hidden` debe ganar aunque la clase defina display (si no, el dropdown de fuentes nunca se cerraba) */
+/* `hidden` must win even when a class sets display (otherwise the font dropdown never closed) */
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 Inter, system-ui, sans-serif; }
 
-/* ---------- lienzo (compartido) ---------- */
+/* ---------- canvas (shared) ---------- */
 .cl-canvas { position: relative; overflow: hidden; transform-origin: 0 0; background: #000; }
 .cl-bg, .cl-layers { position: absolute; inset: 0; }
 .cl-bg-media { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 50%; display: block; }
 .cl-layer { position: absolute; white-space: pre; line-height: 1; user-select: none; }
 
-/* ---------- modo Kraken ---------- */
+/* ---------- Kraken mode ---------- */
 body.kraken { overflow: hidden; background: #000; }
 body.kraken #app { position: fixed; inset: 0; }
-/* diagnóstico: casi todo el lienzo cuadrado; tamaño de letra lo pone diag.js según el lado */
+/* diagnostics: nearly the whole square canvas; diag.js sets the font size from the side length */
 .diag { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 92%; max-height: 92%; overflow: hidden;
   padding: 0.5em 0.7em; border-radius: 0.6em; background: rgba(0, 0, 0, 0.82); color: #e8e8ee; line-height: 1.3;
   font-family: system-ui, sans-serif; z-index: 10; pointer-events: none; }
@@ -44,7 +44,7 @@ body.kraken #app { position: fixed; inset: 0; }
 .guide { position: absolute; inset: 0; border-radius: 50%; outline: 1px dashed rgba(255, 255, 255, 0.35); pointer-events: none; }
 .viewport { padding: 20px; margin: -20px -20px -12px; overflow: hidden; pointer-events: none; }
 .viewport > .frame { pointer-events: auto; }
-/* la caja va exactamente sobre los bordes de la capa (la línea queda centrada en el borde, igual que la guía rosa) */
+/* the box sits exactly on the layer's edges (the outline is centered on the edge, like the pink guide) */
 .selbox { position: absolute; outline: 1px solid var(--accent); outline-offset: -0.5px; pointer-events: none; z-index: 5; transform-origin: 50% 50%; }
 .selbox.locked { outline-style: dashed; outline-color: #f5c26b; }
 .selbox.bg { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -80,15 +80,15 @@ body.kraken #app { position: fixed; inset: 0; }
 .tool.on { color: var(--text); background: rgba(139, 92, 246, 0.22); border-color: rgba(139, 92, 246, 0.55); }
 .tool.help { margin-left: auto; cursor: help; }
 .tool-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
-/* tooltip propio: título y descripción (no dependemos del `title` nativo dentro de CAM) */
+/* custom tooltip: title and description (we don't rely on the native `title` inside CAM) */
 .tip { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; display: flex; flex-direction: column; gap: 2px;
   width: max-content; max-width: 300px; padding: 7px 9px; border-radius: 6px; background: #24242c; border: 1px solid var(--line);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); text-align: left; font-size: 12px; line-height: 1.4; color: var(--muted);
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.12s 0.25s, visibility 0s 0.37s; }
 .tip b { color: var(--text); font-size: 13px; font-weight: 600; }
 .tool:hover .tip, .tool:focus-visible .tip { opacity: 1; visibility: visible; transition-delay: 0.25s, 0.25s; }
-.tool.help .tip { left: auto; right: 0; } /* el «?» va a la derecha: su ayuda abre hacia la izquierda */
-/* vistas del editor: sin fondo (cuadriculado = transparente) o sin capas */
+.tool.help .tip { left: auto; right: 0; } /* the "?" sits on the right: its help opens to the left */
+/* editor-only views: no background (checkerboard = transparent) or no layers */
 .frame.no-bg .cl-bg { visibility: hidden; }
 .frame.no-bg .cl-canvas { background: repeating-conic-gradient(#1c1c22 0 25%, #121216 0 50%) 0 0 / 16px 16px !important; }
 .frame.no-layers .cl-layers, .frame.no-layers .selbox:not(.bg) { visibility: hidden; }

@@ -1,20 +1,20 @@
-// Selector de fuentes propio (combobox).
-// - Al abrir muestra el catálogo completo; filtra solo mientras se escribe.
-// - Cada opción se dibuja con su propia fuente, cargando solo los glifos de su nombre (&text=) cuando entra en pantalla.
-// - Acepta cualquier nombre escrito a mano (Enter o "Usar …").
-// - Vista en vivo: clic en una opción o flechas la aplican sin cerrar, para comparar.
-//   Enter o clic fuera la confirman; Esc vuelve a la fuente que había al abrir.
+// Our own font picker (combobox).
+// - Opening it shows the whole catalog; it only filters while typing.
+// - Each option is drawn in its own font, loading only the glyphs of its name (&text=) when it scrolls into view.
+// - Accepts any name typed by hand (Enter or "Use …").
+// - Live preview: clicking an option or using the arrow keys applies it without closing, to compare.
+//   Enter or clicking outside confirms; Esc goes back to the font that was set when it opened.
 import { FONT_CATALOG } from './fonts.js';
 import { isFontLoaded } from './render.js';
 
-const CATS = [['', 'Todas'], ['s', 'Sans'], ['r', 'Serif'], ['d', 'Display'], ['h', 'Manuscrita'], ['m', 'Mono']];
+const CATS = [['', 'All'], ['s', 'Sans'], ['r', 'Serif'], ['d', 'Display'], ['h', 'Handwriting'], ['m', 'Mono']];
 const CAT_LABEL = Object.fromEntries(CATS);
-const MAX_ROWS = 400; // con filtro activo se muestran todas las coincidencias; sin filtro se pagina al hacer scroll
+const MAX_ROWS = 400; // with a filter all matches are shown; without one, rows are paged in on scroll
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 
 const previewed = new Set();
 function loadPreview(family) {
-  // si la fuente completa ya está cargada no hace falta (y un subconjunto posterior la taparía)
+  // not needed if the full font is already loaded (and a later subset would shadow it)
   if (previewed.has(family) || isFontLoaded(family)) return;
   previewed.add(family);
   const link = document.createElement('link');
@@ -25,7 +25,7 @@ function loadPreview(family) {
 
 export function createFontPicker({ value, onChange }) {
   let current = value || '';
-  let atOpen = current; // fuente al abrir, para Esc
+  let atOpen = current; // font at open time, for Esc
   let typedSincePreview = false;
   let query = '';
   let cat = '';
@@ -40,7 +40,7 @@ export function createFontPicker({ value, onChange }) {
   input.setAttribute('aria-expanded', 'false');
   input.setAttribute('aria-autocomplete', 'list');
   const toggle = document.createElement('button');
-  Object.assign(toggle, { type: 'button', className: 'fcombo-toggle', tabIndex: -1, textContent: '▾', title: 'Ver todas las fuentes' });
+  Object.assign(toggle, { type: 'button', className: 'fcombo-toggle', tabIndex: -1, textContent: '▾', title: 'Show all fonts' });
   const panel = document.createElement('div');
   panel.className = 'fcombo-panel';
   panel.hidden = true;
@@ -68,7 +68,7 @@ export function createFontPicker({ value, onChange }) {
     chips.replaceChildren(...CATS.map(([k, label]) => {
       const b = document.createElement('button');
       Object.assign(b, { type: 'button', className: 'fchip' + (k === cat ? ' on' : ''), textContent: label, tabIndex: -1 });
-      b.addEventListener('mousedown', (e) => e.preventDefault()); // no robar el foco del input
+      b.addEventListener('mousedown', (e) => e.preventDefault()); // don't steal focus from the input
       b.addEventListener('click', () => { cat = k; renderChips(); filter(); });
       return b;
     }));
@@ -88,11 +88,11 @@ export function createFontPicker({ value, onChange }) {
     }
     items = list_;
     const exact = q && FONT_CATALOG.some((f) => norm(f[0]) === q);
-    // opción para usar un nombre escrito a mano que no está en el catálogo
+    // option to use a typed name that is not in the catalog
     const custom = q && !exact ? query.trim() : null;
     list.replaceChildren();
     list.scrollTop = 0;
-    // "Usar …" siempre visible arriba, pero si hay coincidencias Enter elige la primera del catálogo
+    // "Use …" always shown on top, but when there are matches Enter picks the first catalog one
     if (custom) list.append(option(custom, null, true));
     shown = 0;
     appendRows();
@@ -105,7 +105,7 @@ export function createFontPicker({ value, onChange }) {
       }
     }
     highlight(!q);
-    foot.textContent = q ? `${items.length} coincidencias` : `${items.length} fuentes · escribe para filtrar o usa cualquier nombre de Google Fonts`;
+    foot.textContent = q ? `${items.length} matches` : `${items.length} fonts · type to filter or use any Google Fonts name`;
   }
 
   function appendRows() {
@@ -124,14 +124,14 @@ export function createFontPicker({ value, onChange }) {
     o.dataset.family = name;
     const n = document.createElement('span');
     n.className = 'fopt-name';
-    n.textContent = custom ? `Usar “${name}”` : name;
+    n.textContent = custom ? `Use “${name}”` : name;
     if (!custom) {
       n.style.fontFamily = `"${name}", system-ui, sans-serif`;
       io.observe(o);
     }
     const k = document.createElement('span');
     k.className = 'fopt-cat';
-    k.textContent = custom ? 'Google Fonts o instalada en tu PC' : CAT_LABEL[c] || '';
+    k.textContent = custom ? 'Google Fonts or installed on your PC' : CAT_LABEL[c] || '';
     o.append(n, k);
     o.addEventListener('mousedown', (e) => e.preventDefault());
     o.addEventListener('click', () => {
@@ -154,7 +154,7 @@ export function createFontPicker({ value, onChange }) {
     open = true;
     panel.hidden = false;
     input.setAttribute('aria-expanded', 'true');
-    query = ''; // al abrir siempre se ve el catálogo completo
+    query = ''; // opening always shows the full catalog
     atOpen = current;
     typedSincePreview = false;
     renderChips();
@@ -172,12 +172,12 @@ export function createFontPicker({ value, onChange }) {
     const hit = FONT_CATALOG.find((f) => norm(f[0]) === norm(v));
     return hit ? hit[0] : v; // 'bebas neue' → 'Bebas Neue'
   };
-  // Aplica una fuente sin cerrar el panel (vista en vivo en el lienzo).
+  // Applies a font without closing the panel (live preview on the canvas).
   function preview(name) {
     const v = canonical(name);
     if (!v) return;
     typedSincePreview = false;
-    if (!query) input.value = v; // si está filtrando, no borrar lo que escribió
+    if (!query) input.value = v; // while filtering, don't erase what the user typed
     rows().forEach((r) => r.classList.toggle('cur', r.dataset.family === v));
     if (v === current) return;
     current = v;
@@ -190,12 +190,12 @@ export function createFontPicker({ value, onChange }) {
     input.value = v;
     closePanel();
   }
-  // cerrar dejando la fuente que se ve ahora
+  // close, keeping the font currently shown
   function accept() {
     input.value = current;
     closePanel();
   }
-  // Esc: volver a la fuente que había al abrir
+  // Esc: go back to the font set at open time
   function revert() {
     if (current !== atOpen) (current = atOpen), onChange(atOpen);
     input.value = current;
@@ -231,7 +231,7 @@ export function createFontPicker({ value, onChange }) {
   });
   input.addEventListener('blur', () => {
     if (!open) return;
-    // clic fuera = confirmar. Si escribió un nombre y no eligió nada después, se usa lo escrito.
+    // clicking outside = confirm. If a name was typed and nothing was picked afterwards, the typed name is used.
     const v = input.value.trim();
     if (typedSincePreview && v) choose(v);
     else accept();

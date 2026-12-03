@@ -1,27 +1,27 @@
-// Métricas disponibles y formatos de visualización.
-// CAM entrega: temperaturas en °C, carga 0..1, frecuencia en MHz, potencia en W, RAM en MiB.
+// Available metrics and display formats.
+// CAM reports: temperatures in °C, load 0..1, frequency in MHz, power in W, RAM in MiB.
 
 const first = (arr) => (Array.isArray(arr) && arr.length ? arr[0] : undefined);
 
 export const METRICS = [
-  { id: 'cpu_temp', label: 'Temp. CPU', group: 'CPU', kind: 'temp', get: (d) => first(d.cpus)?.temperature },
-  { id: 'cpu_load', label: 'Uso de CPU', group: 'CPU', kind: 'percent', get: (d) => ratio(first(d.cpus)?.load) },
-  { id: 'cpu_freq', label: 'Frecuencia CPU', group: 'CPU', kind: 'freq', get: (d) => first(d.cpus)?.frequency },
-  { id: 'cpu_power', label: 'Consumo CPU', group: 'CPU', kind: 'power', get: (d) => first(d.cpus)?.power },
-  { id: 'gpu_temp', label: 'Temp. GPU', group: 'GPU', kind: 'temp', get: (d) => first(d.gpus)?.temperature },
-  { id: 'gpu_load', label: 'Uso de GPU', group: 'GPU', kind: 'percent', get: (d) => ratio(first(d.gpus)?.load) },
-  { id: 'gpu_freq', label: 'Frecuencia GPU', group: 'GPU', kind: 'freq', get: (d) => first(d.gpus)?.frequency },
-  { id: 'gpu_power', label: 'Consumo GPU', group: 'GPU', kind: 'power', get: (d) => first(d.gpus)?.power },
-  { id: 'liquid_temp', label: 'Temp. líquido', group: 'Kraken', kind: 'temp', get: (d) => d.kraken?.liquidTemperature },
-  { id: 'ram_used', label: 'Uso de memoria', group: 'RAM', kind: 'ram', get: (d) => ram(d) },
-  { id: 'ram_free', label: 'Memoria libre', group: 'RAM', kind: 'ram', get: (d) => ramFree(d) },
-  { id: 'ram_total', label: 'Memoria total', group: 'RAM', kind: 'ramsize', get: (d) => d.ram?.totalSize },
+  { id: 'cpu_temp', label: 'CPU temp', group: 'CPU', kind: 'temp', get: (d) => first(d.cpus)?.temperature },
+  { id: 'cpu_load', label: 'CPU load', group: 'CPU', kind: 'percent', get: (d) => ratio(first(d.cpus)?.load) },
+  { id: 'cpu_freq', label: 'CPU clock', group: 'CPU', kind: 'freq', get: (d) => first(d.cpus)?.frequency },
+  { id: 'cpu_power', label: 'CPU power', group: 'CPU', kind: 'power', get: (d) => first(d.cpus)?.power },
+  { id: 'gpu_temp', label: 'GPU temp', group: 'GPU', kind: 'temp', get: (d) => first(d.gpus)?.temperature },
+  { id: 'gpu_load', label: 'GPU load', group: 'GPU', kind: 'percent', get: (d) => ratio(first(d.gpus)?.load) },
+  { id: 'gpu_freq', label: 'GPU clock', group: 'GPU', kind: 'freq', get: (d) => first(d.gpus)?.frequency },
+  { id: 'gpu_power', label: 'GPU power', group: 'GPU', kind: 'power', get: (d) => first(d.gpus)?.power },
+  { id: 'liquid_temp', label: 'Liquid temp', group: 'Kraken', kind: 'temp', get: (d) => d.kraken?.liquidTemperature },
+  { id: 'ram_used', label: 'Memory used', group: 'RAM', kind: 'ram', get: (d) => ram(d) },
+  { id: 'ram_free', label: 'Memory free', group: 'RAM', kind: 'ram', get: (d) => ramFree(d) },
+  { id: 'ram_total', label: 'Memory total', group: 'RAM', kind: 'ramsize', get: (d) => d.ram?.totalSize },
 ];
 
-// Capa "Reloj": hora o fecha local, con los formatos de FORMATS.time / FORMATS.date.
+// "Clock" layer: local time or date, using the FORMATS.time / FORMATS.date formats.
 export const CLOCKS = [
-  { id: 'time', label: 'Hora' },
-  { id: 'date', label: 'Fecha' },
+  { id: 'time', label: 'Time' },
+  { id: 'date', label: 'Date' },
 ];
 export const clockById = (id) => CLOCKS.find((c) => c.id === id) || CLOCKS[0];
 
@@ -44,7 +44,7 @@ export const metricById = (id) => METRICS.find((m) => m.id === id) || METRICS[0]
 const fx = (v, d) => v.toFixed(d);
 const gb = (mb) => mb / 1024;
 
-// Cada formato: id, etiqueta de ejemplo y función (valor, opciones) -> texto.
+// Each format: id, example label and a function (value, options) -> text.
 export const FORMATS = {
   temp: [
     { id: 'd0u', ex: '50°C', f: (v, o) => `${fx(t(v, o), 0)}°${o.unit}` },
@@ -95,11 +95,19 @@ export const FORMATS = {
   date: [
     { id: 'ddmm', ex: '19/11', f: (d) => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}` },
     { id: 'ddmmyyyy', ex: '19/11/2026', f: (d) => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}` },
-    { id: 'dmon', ex: '19 nov', f: (d) => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '') },
-    { id: 'wday', ex: 'jueves', f: (d) => d.toLocaleDateString('es-MX', { weekday: 'long' }) },
-    { id: 'wdaydmon', ex: 'jue 19 nov', f: (d) => d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').replace(',', '') },
+    { id: 'mmdd', ex: '11/19', f: (d) => `${p2(d.getMonth() + 1)}/${p2(d.getDate())}` },
+    { id: 'mmddyyyy', ex: '11/19/2026', f: (d) => `${p2(d.getMonth() + 1)}/${p2(d.getDate())}/${d.getFullYear()}` },
+    { id: 'dmon', ex: '19 Nov', f: (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}` },
+    { id: 'mond', ex: 'Nov 19', f: (d) => `${MONTHS[d.getMonth()]} ${d.getDate()}` },
+    { id: 'wday', ex: 'Thursday', f: (d) => WEEKDAYS[d.getDay()] },
+    { id: 'wdaydmon', ex: 'Thu 19 Nov', f: (d) => `${WEEKDAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()]}` },
+    { id: 'wdaymond', ex: 'Thu, Nov 19', f: (d) => `${WEEKDAYS[d.getDay()].slice(0, 3)}, ${MONTHS[d.getMonth()]} ${d.getDate()}` },
   ],
 };
+
+// Fixed English names (not toLocaleDateString): the result must not depend on the OS language CAM runs under.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function pctFormats(map) {
   return [
@@ -147,7 +155,7 @@ export function formatClock(layer, now = new Date()) {
   return `${layer.prefix || ''}${fmt.f(now)}${layer.suffix || ''}`;
 }
 
-// Datos de demostración para cuando no estamos dentro de CAM.
+// Demo data for when we are not running inside CAM.
 export function demoData(tick = 0) {
   const w = (base, amp, speed) => base + Math.sin(tick / speed) * amp;
   return {

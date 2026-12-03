@@ -1,6 +1,6 @@
-// Punto de entrada. CAM abre la misma URL dos veces:
-//  - con ?kraken=1 en un navegador oculto que se transmite a la pantalla del Kraken
-//  - sin parámetro en la ventana de configuración (aquí va el editor)
+// Entry point. CAM opens the same URL twice:
+//  - with ?kraken=1 in a hidden browser that is streamed to the Kraken's screen
+//  - without it in the configuration window (the editor runs there)
 import { loadState, activePreset, readRev, STORAGE_KEY } from './state.js';
 import { createRenderer } from './render.js';
 import { createDiagnostics } from './diag.js';
@@ -9,7 +9,7 @@ import { demoData } from './sensors.js';
 const params = new URLSearchParams(location.search);
 const isKraken = params.get('kraken') === '1';
 
-// Recibir datos de CAM sin pisar lo que CAM ya haya definido en window.nzxt.v1
+// Receive CAM data without overwriting whatever CAM already put in window.nzxt.v1
 const listeners = new Set();
 let lastData = null;
 let realData = false;
@@ -23,7 +23,7 @@ window.nzxt.v1.onMonitoringDataUpdate = (d) => {
 export const onData = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 export const hasRealData = () => realData;
 
-// Si CAM no manda datos (navegador normal), usar datos de demostración.
+// If CAM sends no data (regular browser), use demo data.
 let tick = 0;
 setInterval(() => {
   tick++;
@@ -46,13 +46,13 @@ function startDisplay() {
     diag.toggle(params.get('debug') === '1' || !!state.debug);
   };
   const diag = createDiagnostics(document.body, {
-    title: 'Diagnóstico · Kraken',
+    title: 'Diagnostics · Kraken',
     onData, getLastData: () => lastData, isReal: hasRealData, getState: () => state, getMediaStatus: r.mediaStatus,
   });
   apply();
   addEventListener('resize', fit);
   onData((d) => r.setData(d));
-  // Cambios desde el editor: evento storage + sondeo de respaldo
+  // Changes from the editor: storage event + fallback polling
   const reload = () => {
     const nr = readRev();
     if (nr !== rev) {

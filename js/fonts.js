@@ -1,7 +1,7 @@
-// Catálogo estático de Google Fonts (familias con alfabeto latino), ordenado por popularidad.
-// Generado el 2026-11-19 desde la lista pública de fonts.google.com; no se consulta en tiempo de ejecución.
-// Cada entrada: [familia, categoría, pesos]. Categoría: s=sans, r=serif, d=display, h=manuscrita, m=mono.
-// Pesos: "min..max" (fuente variable) o "400;700" (estáticos).
+// Static Google Fonts catalog (families with the Latin alphabet), sorted by popularity.
+// Generated on 2026-11-19 from the public fonts.google.com list; never fetched at runtime.
+// Each entry: [family, category, weights]. Category: s=sans, r=serif, d=display, h=handwriting, m=mono.
+// Weights: "min..max" (variable font) or "400;700" (static).
 export const FONT_CATALOG = [
 ["Roboto", "s", "100..900"],
 ["Open Sans", "s", "300..800"],

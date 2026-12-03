@@ -1,4 +1,4 @@
-// Editor: corre en la ventana de configuración de CAM (o en cualquier navegador para diseñar).
+// Editor: runs in CAM's configuration window (or in any browser, for designing).
 import { loadState, saveState, activePreset, newPreset, newLayer, putMedia, deleteMedia, exportPreset, importPreset, uid } from './state.js';
 import { createRenderer, ensureFont, resolveMediaUrl, availableWeights } from './render.js';
 import { icon as svgIcon } from './icons.js';
@@ -7,10 +7,10 @@ import { createFontPicker } from './fontpicker.js';
 import { METRICS, metricById, formatsFor, CLOCKS, clockById } from './sensors.js';
 
 
-const PREVIEW = 360; // px en pantalla para la vista previa
-const BG = '__bg'; // id de selección del fondo
-const MAX_RECENT = 8; // colores recientes
-// Preferencias del editor (por navegador, no van en el preset). localStorage puede fallar: se ignora.
+const PREVIEW = 360; // on-screen px for the preview
+const BG = '__bg'; // selection id of the background
+const MAX_RECENT = 8; // recent colors
+// Editor preferences (per browser, not part of the preset). localStorage may fail: ignored.
 const PREF_KEY = 'coffeeless.editor.v1';
 function loadPrefs() {
   try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; }
@@ -18,11 +18,12 @@ function loadPrefs() {
 function savePref(k, v) {
   try { localStorage.setItem(PREF_KEY, JSON.stringify({ ...loadPrefs(), [k]: v })); } catch {}
 }
+const LIVE_TEXT = '● Live data from CAM', DEMO_TEXT = '○ Demo data';
 const WEIGHT_NAMES ={ 100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black' };
 
 export function startEditor({ onData, hasRealData, getLastData }) {
   let state = loadState();
-  // El diagnóstico se apaga cada vez que se abre el editor (se activa a mano cuando hace falta).
+  // Diagnostics turn off every time the editor opens (turned on by hand when needed).
   if (state.debug) (state.debug = false), saveState(state);
   let preset = activePreset(state);
   let selectedId = null;
@@ -36,10 +37,10 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   app.innerHTML = '';
   app.className = 'editor';
 
-  // ---------- estructura ----------
-  // CAM no muestra prompt()/confirm()/alert(), así que todo se resuelve dentro de la barra.
+  // ---------- layout ----------
+  // CAM does not show prompt()/confirm()/alert(), so everything happens inside the bar.
   const presetSelect = h('select', { class: 'preset-select', onchange: (e) => switchPreset(e.target.value) });
-  const nameInput = h('input', { type: 'text', class: 'preset-name', hidden: true, maxlength: 60, 'aria-label': 'Nombre del preset' });
+  const nameInput = h('input', { type: 'text', class: 'preset-name', hidden: true, maxlength: 60, 'aria-label': 'Preset name' });
   const presetActions = h('div', { class: 'preset-actions' });
   const barMsg = h('span', { class: 'bar-msg', role: 'status' });
   const liveBadge = h('span', { class: 'badge' });
@@ -53,20 +54,20 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   const stage = h('div', { class: 'stage' });
   const frame = h('div', { class: 'frame', style: `width:${PREVIEW}px;height:${PREVIEW}px` });
   const guide = h('div', { class: 'guide', hidden: prefs.guide === false });
-  // Asas: esquinas = escala (formas: ancho y alto libres, Shift mantiene proporción); lados = un solo eje (solo formas).
+  // Handles: corners = scale (shapes: free width and height, Shift keeps proportions); sides = one axis (shapes only).
   const HANDLES = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
   const handleEls = Object.entries(HANDLES).map(([k, [hx, hy]]) =>
     h('div', { class: 'hdl hdl-' + k, 'data-h': k, onpointerdown: (e) => startResize(e, hx, hy) }));
   const selBox = h('div', { class: 'selbox' }, h('span', { class: 'selbox-lock' }, svgIcon('lock')), ...handleEls);
-  const rotHandle = h('div', { class: 'rot-handle', title: 'Arrastra para rotar el fondo', hidden: true });
+  const rotHandle = h('div', { class: 'rot-handle', title: 'Drag to rotate the background', hidden: true });
   const snapV = h('div', { class: 'snap-guide v', hidden: true });
   const snapH = h('div', { class: 'snap-guide h', hidden: true });
   frame.append(guide, selBox, rotHandle, snapV, snapH);
-  // margen alrededor del lienzo: la selección y las asas pueden salirse un poco, pero nunca tapan los paneles
+  // margin around the canvas: the selection and handles may stick out a bit, but never cover the panels
   const viewport = h('div', { class: 'viewport' }, frame);
   const mediaMsg = h('div', { class: 'media-msg' });
-  // Barra de herramientas sobre la vista previa: interruptores con icono y ayuda al pasar el mouse.
-  // Tooltip propio (título + descripción) en vez de `title`: no está confirmado que CAM muestre los nativos.
+  // Toolbar above the preview: icon toggles with help on hover.
+  // Custom tooltip (title + description) instead of `title`: it is not confirmed that CAM shows native ones.
   const tip = (title, ...lines) => h('span', { class: 'tip', role: 'tooltip' }, h('b', {}, title), ...lines.map((t) => h('span', {}, t)));
   function toolToggle(iconName, title, desc, on, set) {
     const b = h('button', { type: 'button', class: 'tool', 'aria-label': title }, svgIcon(iconName), tip(title, desc));
@@ -76,19 +77,19 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     return b;
   }
   const toolbar = h('div', { class: 'toolbar', role: 'toolbar' },
-    toolToggle('magnet', 'Imán', 'Alinea con el lienzo y otras capas (Alt lo invierte)', magnet, (v) => { magnet = v; savePref('magnet', v); }),
-    toolToggle('guide', 'Guía circular', 'Borde de la pantalla redonda (solo en el editor)', !guide.hidden, (v) => { guide.hidden = !v; savePref('guide', v); }),
-    toolToggle('diag', 'Diagnóstico', 'Se ve en el Kraken y en esta vista previa', !!state.debug, (v) => { state.debug = v; commit(); }),
+    toolToggle('magnet', 'Snapping', 'Snap to the canvas and other layers (Alt inverts it)', magnet, (v) => { magnet = v; savePref('magnet', v); }),
+    toolToggle('guide', 'Round guide', 'Edge of the round screen (editor only)', !guide.hidden, (v) => { guide.hidden = !v; savePref('guide', v); }),
+    toolToggle('diag', 'Diagnostics', 'Shown on the Kraken and in this preview', !!state.debug, (v) => { state.debug = v; commit(); }),
     h('span', { class: 'tool-sep' }),
-    // Vistas solo del editor (no cambian el preset ni el Kraken); se reinician al abrir el editor.
-    toolToggle('image', 'Mostrar fondo', 'Ocúltalo para ver solo las capas (solo en el editor)', true, (v) => frame.classList.toggle('no-bg', !v)),
-    toolToggle('layers', 'Mostrar capas', 'Ocúltalas para ver solo el fondo (solo en el editor)', true, (v) => { frame.classList.toggle('no-layers', !v); drawSelection(); }),
-    h('span', { class: 'tool help', tabindex: 0, 'aria-label': 'Atajos' }, svgIcon('help'),
-      tip('Atajos',
-        'Arrastrar: mover · Asas: tamaño (Shift: proporción)',
-        'Flechas: 1 px · Shift+flechas: 10 px · Supr: borrar',
-        'Fondo: arrastrar, rueda = escala, Shift o asa = rotar',
-        'Las capas bloqueadas no se mueven y los clics las atraviesan')),
+    // Editor-only views (they don't change the preset or the Kraken); reset when the editor opens.
+    toolToggle('image', 'Show background', 'Hide it to see only the layers (editor only)', true, (v) => frame.classList.toggle('no-bg', !v)),
+    toolToggle('layers', 'Show layers', 'Hide them to see only the background (editor only)', true, (v) => { frame.classList.toggle('no-layers', !v); drawSelection(); }),
+    h('span', { class: 'tool help', tabindex: 0, 'aria-label': 'Shortcuts' }, svgIcon('help'),
+      tip('Shortcuts',
+        'Drag: move · Handles: resize (Shift: keep proportions)',
+        'Arrows: 1 px · Shift+arrows: 10 px · Delete: remove',
+        'Background: drag, wheel = scale, Shift or handle = rotate',
+        'Locked layers don\'t move and clicks pass through them')),
   );
   stage.append(toolbar, viewport, mediaMsg);
 
@@ -98,12 +99,12 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   const side = h('aside', { class: 'side' },
     bgPanel,
     h('section', { class: 'card' },
-      h('div', { class: 'card-title' }, 'Capas'),
+      h('div', { class: 'card-title' }, 'Layers'),
       h('div', { class: 'add-row' },
         btn('+ Sensor', () => addLayer('sensor')),
-        btn('+ Reloj', () => addLayer('clock')),
-        btn('+ Texto', () => addLayer('text')),
-        btn('+ Forma', () => addLayer('shape')),
+        btn('+ Clock', () => addLayer('clock')),
+        btn('+ Text', () => addLayer('text')),
+        btn('+ Shape', () => addLayer('shape')),
       ),
       layerList,
     ),
@@ -115,19 +116,19 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   const renderer = createRenderer(frame, { onMediaStatus: showMediaStatus });
   frame.insertBefore(renderer.canvas, guide);
   const diag = createDiagnostics(frame, {
-    title: 'Diagnóstico · editor',
+    title: 'Diagnostics · editor',
     onData, getLastData, isReal: hasRealData, getState: () => state, getMediaStatus: renderer.mediaStatus,
   });
 
-  // ---------- datos ----------
+  // ---------- data ----------
   onData((d, real) => {
     renderer.setData(d);
-    liveBadge.textContent = real ? '● Datos en vivo de CAM' : '○ Datos de demostración';
+    liveBadge.textContent = real ? LIVE_TEXT : DEMO_TEXT;
     liveBadge.classList.toggle('live', real);
     requestAnimationFrame(drawSelection);
   });
 
-  // ---------- guardar ----------
+  // ---------- save ----------
   let saveT;
   function commit({ list = false, props = false } = {}) {
     renderer.setPreset(preset);
@@ -157,7 +158,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     state.presets.push(p);
     switchPreset(p.id);
   }
-  // Barra: modo normal, renombrando o confirmando eliminación.
+  // Bar: normal mode, renaming, or confirming a delete.
   let barMode = 'normal';
   let msgT;
   function say(text, kind = '') {
@@ -171,20 +172,20 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     presetSelect.hidden = barMode === 'rename';
     nameInput.hidden = barMode !== 'rename';
     if (barMode === 'rename')
-      put(presetActions, btn('Guardar', finishRename, 'primary'), btn('Cancelar', () => endRename(false)));
+      put(presetActions, btn('Save', finishRename, 'primary'), btn('Cancel', () => endRename(false)));
     else if (barMode === 'delete')
       put(presetActions,
-        h('span', { class: 'confirm-q' }, `¿Eliminar “${preset.name}”?`),
-        btn('Sí, eliminar', removePreset, 'danger solid'),
-        btn('Cancelar', () => setBarMode('normal')));
+        h('span', { class: 'confirm-q' }, `Delete “${preset.name}”?`),
+        btn('Yes, delete', removePreset, 'danger solid'),
+        btn('Cancel', () => setBarMode('normal')));
     else
       put(presetActions,
-        btn('Nuevo', () => (addPreset(newPreset('Pantalla ' + (state.presets.length + 1))), startRename())),
-        btn('Duplicar', () => (addPreset({ ...clone(preset), id: uid(), name: preset.name + ' (copia)' }), startRename())),
-        btn('Renombrar', startRename),
-        btn('Eliminar', () => (state.presets.length === 1 ? say('Necesitas al menos un preset.', 'err') : setBarMode('delete')), 'danger'),
-        btn('Exportar', doExport),
-        btn('Importar', () => importInput.click()));
+        btn('New', () => (addPreset(newPreset('Screen ' + (state.presets.length + 1))), startRename())),
+        btn('Duplicate', () => (addPreset({ ...clone(preset), id: uid(), name: preset.name + ' (copy)' }), startRename())),
+        btn('Rename', startRename),
+        btn('Delete', () => (state.presets.length === 1 ? say('You need at least one preset.', 'err') : setBarMode('delete')), 'danger'),
+        btn('Export', doExport),
+        btn('Import', () => importInput.click()));
   }
   function setBarMode(m) {
     barMode = m;
@@ -209,7 +210,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     if (e.key === 'Enter') finishRename();
     else if (e.key === 'Escape') endRename(false);
   });
-  // al hacer clic fuera, guardar (salvo que el clic sea en Guardar/Cancelar)
+  // clicking outside saves (unless the click is on Save/Cancel)
   nameInput.addEventListener('blur', (e) => { if (!presetActions.contains(e.relatedTarget)) finishRename(); });
   function removePreset() {
     if (preset.bg.mediaId) deleteMedia(preset.bg.mediaId).catch(() => {});
@@ -217,7 +218,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     state.presets = state.presets.filter((p) => p.id !== preset.id);
     barMode = 'normal';
     switchPreset(state.presets[0].id);
-    say(`Eliminado “${name}”.`);
+    say(`Deleted “${name}”.`);
   }
   async function doExport() {
     const data = await exportPreset(preset);
@@ -235,11 +236,11 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       const p = await importPreset(JSON.parse(await file.text()));
       addPreset(p);
     } catch (err) {
-      say('No se pudo importar: ' + err.message, 'err');
+      say('Could not import: ' + err.message, 'err');
     }
   }
 
-  // ---------- fondo ----------
+  // ---------- background ----------
   function renderBg() {
     const bg = preset.bg;
     const file = h('input', {
@@ -269,18 +270,18 @@ export function startEditor({ onData, hasRealData, getLastData }) {
 
     bgPanel.innerHTML = '';
     put(bgPanel, 
-      h('div', { class: 'card-title' }, 'Fondo'),
-      field('Origen', select(bg, 'source', [['none', 'Solo color'], ['url', 'URL (GIF, imagen o video)'], ['local', 'Archivo de mi PC']], () => (commit(), renderBg()))),
-      bg.source === 'url' ? field('URL', h('div', { class: 'row' }, urlInput, btn('Cargar', applyUrl))) : null,
-      bg.source === 'local' ? field('Archivo', h('div', { class: 'col' }, file, bg.mediaName ? h('small', { class: 'muted' }, 'Actual: ' + bg.mediaName) : null)) : null,
+      h('div', { class: 'card-title' }, 'Background'),
+      field('Source', select(bg, 'source', [['none', 'Color only'], ['url', 'URL (GIF, image or video)'], ['local', 'File from my PC']], () => (commit(), renderBg()))),
+      bg.source === 'url' ? field('URL', h('div', { class: 'row' }, urlInput, btn('Load', applyUrl))) : null,
+      bg.source === 'local' ? field('File', h('div', { class: 'col' }, file, bg.mediaName ? h('small', { class: 'muted' }, 'Current: ' + bg.mediaName) : null)) : null,
       h('div', { class: 'grid2' },
-        field('Color de fondo', color(bg, 'color')),
-        bg.source !== 'none' ? field('Ajuste', select(bg, 'fit', [['cover', 'Cubrir'], ['contain', 'Contener'], ['fill', 'Estirar']])) : null,
+        field('Background color', color(bg, 'color')),
+        bg.source !== 'none' ? field('Fit', select(bg, 'fit', [['cover', 'Cover'], ['contain', 'Contain'], ['fill', 'Stretch']])) : null,
       ),
       bg.source !== 'none'
         ? h('div', { class: 'row' },
-            btn(selectedId === BG ? 'Fondo seleccionado ✓' : 'Mover / escalar / rotar', () => selectLayer(BG)),
-            h('small', { class: 'muted' }, 'o elige «Fondo» en Capas'))
+            btn(selectedId === BG ? 'Background selected ✓' : 'Move / scale / rotate', () => selectLayer(BG)),
+            h('small', { class: 'muted' }, 'or pick “Background” in Layers'))
         : null,
     );
   }
@@ -290,8 +291,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     mediaMsg.textContent = s.error || s.note || '';
   }
 
-  // ---------- capas ----------
-  const SHAPES = [['rect', 'Rectángulo'], ['ellipse', 'Elipse'], ['line', 'Línea']];
+  // ---------- layers ----------
+  const SHAPES = [['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['line', 'Line']];
   const shapeLabel = (l) => SHAPES.find(([k]) => k === (l.shape || 'rect'))[1];
   const labelOf = (l) =>
     l.name ||
@@ -300,32 +301,32 @@ export function startEditor({ onData, hasRealData, getLastData }) {
 
   function renderLayerList() {
     layerList.innerHTML = '';
-    if (!preset.layers.length) layerList.append(h('p', { class: 'muted' }, 'Sin capas. Agrega un sensor, reloj, texto o forma.'));
+    if (!preset.layers.length) layerList.append(h('p', { class: 'muted' }, 'No layers. Add a sensor, clock, text or shape.'));
     [...preset.layers].reverse().forEach((l) => {
       const idx = preset.layers.indexOf(l);
       layerList.append(
         h('div', { class: 'layer' + (l.id === selectedId ? ' sel' : '') + (l.visible === false ? ' hidden-layer' : ''), onclick: () => selectLayer(l.id) },
           h('span', { class: 'ico' }, svgIcon(iconOf(l))),
           h('span', { class: 'lname' }, labelOf(l)),
-          ibtn(l.visible === false ? 'eyeOff' : 'eye', l.visible === false ? 'Mostrar' : 'Ocultar', () => ((l.visible = l.visible === false), commit({ list: true }))),
-          ibtn(l.locked ? 'lock' : 'unlock', l.locked ? 'Desbloquear' : 'Bloquear', () => ((l.locked = !l.locked), commit({ list: true, props: l.id === selectedId }))),
-          ibtn('up', 'Subir', () => move(idx, 1)),
-          ibtn('down', 'Bajar', () => move(idx, -1)),
-          ibtn('copy', 'Duplicar', () => {
+          ibtn(l.visible === false ? 'eyeOff' : 'eye', l.visible === false ? 'Show' : 'Hide', () => ((l.visible = l.visible === false), commit({ list: true }))),
+          ibtn(l.locked ? 'lock' : 'unlock', l.locked ? 'Unlock' : 'Lock', () => ((l.locked = !l.locked), commit({ list: true, props: l.id === selectedId }))),
+          ibtn('up', 'Move up', () => move(idx, 1)),
+          ibtn('down', 'Move down', () => move(idx, -1)),
+          ibtn('copy', 'Duplicate', () => {
             const c = { ...clone(l), id: uid(), x: l.x + 8, y: l.y + 8 };
             preset.layers.splice(idx + 1, 0, c);
             selectedId = c.id;
             commit({ list: true, props: true });
           }),
-          ibtn('trash', 'Eliminar', () => removeLayer(l.id)),
+          ibtn('trash', 'Delete', () => removeLayer(l.id)),
         ),
       );
     });
-    // el fondo siempre va al final (debajo de todo)
+    // the background always goes last (below everything)
     layerList.append(
       h('div', { class: 'layer bg-layer' + (selectedId === BG ? ' sel' : ''), onclick: () => selectLayer(BG) },
         h('span', { class: 'ico' }, svgIcon('image')),
-        h('span', { class: 'lname' }, 'Fondo', preset.bg.source === 'none' ? h('span', { class: 'muted' }, ' · solo color') : null),
+        h('span', { class: 'lname' }, 'Background', preset.bg.source === 'none' ? h('span', { class: 'muted' }, ' · color only') : null),
       ),
     );
   }
@@ -359,23 +360,23 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   }
   const selected = () => preset.layers.find((l) => l.id === selectedId);
 
-  // ---------- propiedades ----------
+  // ---------- properties ----------
   function renderProps() {
     if (selectedId === BG) return renderBgProps();
     const l = selected();
     if (l?.id !== propsLayerId) (propsLayerId = l?.id), (advancedOpen = false);
     propsPanel.innerHTML = '';
     if (!l) {
-      put(propsPanel, h('div', { class: 'card-title' }, 'Propiedades'), h('p', { class: 'muted' }, 'Selecciona una capa para editarla.'));
+      put(propsPanel, h('div', { class: 'card-title' }, 'Properties'), h('p', { class: 'muted' }, 'Select a layer to edit it.'));
       return;
     }
     const up = () => commit({ list: true });
     put(propsPanel, h('div', { class: 'card-title with-ico' }, svgIcon(iconOf(l)), labelOf(l)));
     if (l.locked)
       put(propsPanel, h('div', { class: 'lock-note' }, svgIcon('lock'),
-        h('span', {}, 'Bloqueada: no se mueve en la vista previa y los clics la atraviesan. Puedes editarla aquí.'),
-        btn('Desbloquear', () => ((l.locked = false), commit({ list: true, props: true })))));
-    put(propsPanel, field('Nombre (opcional)', text(l, 'name', up)));
+        h('span', {}, 'Locked: it doesn\'t move in the preview and clicks pass through it. You can still edit it here.'),
+        btn('Unlock', () => ((l.locked = false), commit({ list: true, props: true })))));
+    put(propsPanel, field('Name (optional)', text(l, 'name', up)));
 
     if (l.type === 'sensor') {
       const groups = [...new Set(METRICS.map((m) => m.group))];
@@ -392,8 +393,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       put(propsPanel, 
         h('div', { class: 'grid2' },
           field('Sensor', metricSel),
-          field('Formato', select(l, 'format', formatsFor(kind).map((f) => [f.id, f.ex]))),
-          kind === 'temp' ? field('Unidad', select(l, 'unit', [['C', 'Celsius (°C)'], ['F', 'Fahrenheit (°F)']])) : null,
+          field('Format', select(l, 'format', formatsFor(kind).map((f) => [f.id, f.ex]))),
+          kind === 'temp' ? field('Unit', select(l, 'unit', [['C', 'Celsius (°C)'], ['F', 'Fahrenheit (°F)']])) : null,
         ),
       );
     }
@@ -407,35 +408,35 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       }, ...CLOCKS.map((c) => h('option', { value: c.id, selected: c.id === l.clock }, c.label)));
       put(propsPanel,
         h('div', { class: 'grid2' },
-          field('Mostrar', clockSel),
-          field('Formato', select(l, 'format', formatsFor(clockById(l.clock).id).map((f) => [f.id, f.ex]))),
+          field('Show', clockSel),
+          field('Format', select(l, 'format', formatsFor(clockById(l.clock).id).map((f) => [f.id, f.ex]))),
         ),
       );
     }
-    if (l.type === 'text') put(propsPanel, field('Texto', text(l, 'text', up)));
+    if (l.type === 'text') put(propsPanel, field('Text', text(l, 'text', up)));
     if (l.type !== 'shape') put(propsPanel, ...textControls(l));
     if (l.type === 'shape') put(propsPanel, ...shapeControls(l));
     put(propsPanel, 
       h('div', { class: 'grid2' },
-        field('Posición X', slider(l, 'x', -120, 360, 1, 'px')),
-        field('Posición Y', slider(l, 'y', -120, 360, 1, 'px')),
-        field('Rotación', slider(l, 'rotate', -180, 180, 1, '°')),
-        field('Opacidad', slider(l, 'opacity', 0, 1, 0.01)),
+        field('Position X', slider(l, 'x', -120, 360, 1, 'px')),
+        field('Position Y', slider(l, 'y', -120, 360, 1, 'px')),
+        field('Rotation', slider(l, 'rotate', -180, 180, 1, '°')),
+        field('Opacity', slider(l, 'opacity', 0, 1, 0.01)),
       ),
       h('div', { class: 'row' },
-        btn('Centrar horizontal', () => ((l.x = preset.size / 2), commit({ props: true }))),
-        btn('Centrar vertical', () => ((l.y = preset.size / 2), commit({ props: true }))),
+        btn('Center horizontally', () => ((l.x = preset.size / 2), commit({ props: true }))),
+        btn('Center vertically', () => ((l.y = preset.size / 2), commit({ props: true }))),
       ),
     );
-    // "Avanzado" siempre al final de la capa, contraído al cambiar de capa
+    // "Advanced" always last, collapsed when the selected layer changes
     if (l.type === 'sensor' || l.type === 'clock')
       put(propsPanel,
         h('details', { class: 'advanced', open: advancedOpen, ontoggle: (e) => (advancedOpen = e.target.open) },
-          h('summary', {}, 'Avanzado'),
-          h('p', { class: 'muted' }, 'Para etiquetas como “CPU” es mejor usar una capa de texto aparte.'),
+          h('summary', {}, 'Advanced'),
+          h('p', { class: 'muted' }, 'For labels like “CPU”, a separate text layer works better.'),
           h('div', { class: 'grid2' },
-            field('Texto antes del valor', text(l, 'prefix')),
-            field('Texto después del valor', text(l, 'suffix')),
+            field('Text before the value', text(l, 'prefix')),
+            field('Text after the value', text(l, 'suffix')),
           ),
         ),
       );
@@ -444,22 +445,22 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   function renderBgProps() {
     const bg = preset.bg;
     propsPanel.innerHTML = '';
-    put(propsPanel, h('div', { class: 'card-title with-ico' }, svgIcon('image'), 'Fondo'));
+    put(propsPanel, h('div', { class: 'card-title with-ico' }, svgIcon('image'), 'Background'));
     if (bg.source === 'none') {
-      put(propsPanel, h('p', { class: 'muted' }, 'El fondo es solo color. Elige una URL o un archivo en el panel «Fondo» para poder moverlo, escalarlo y rotarlo.'));
+      put(propsPanel, h('p', { class: 'muted' }, 'The background is a plain color. Pick a URL or a file in the “Background” panel to move, scale and rotate it.'));
       return;
     }
     put(propsPanel,
-      h('p', { class: 'muted' }, 'Arrastra en la vista previa para moverlo, rueda para escalar, Shift+arrastrar o el asa para rotar. Los controles sirven de ajuste fino.'),
+      h('p', { class: 'muted' }, 'Drag in the preview to move it, use the wheel to scale, Shift+drag or the handle to rotate. The controls are for fine-tuning.'),
       h('div', { class: 'grid2' },
-        field('Escala', slider(bg, 'scale', 0.1, 4, 0.01)),
-        field('Rotación', slider(bg, 'rotate', -180, 180, 1, '°')),
-        field('Desplazamiento X', slider(bg, 'offsetX', -1, 1, 0.01)),
-        field('Desplazamiento Y', slider(bg, 'offsetY', -1, 1, 0.01)),
-        field('Opacidad', slider(bg, 'opacity', 0, 1, 0.01)),
+        field('Scale', slider(bg, 'scale', 0.1, 4, 0.01)),
+        field('Rotation', slider(bg, 'rotate', -180, 180, 1, '°')),
+        field('Offset X', slider(bg, 'offsetX', -1, 1, 0.01)),
+        field('Offset Y', slider(bg, 'offsetY', -1, 1, 0.01)),
+        field('Opacity', slider(bg, 'opacity', 0, 1, 0.01)),
       ),
       h('div', { class: 'row' },
-        btn('Restablecer posición', () => (Object.assign(bg, { scale: 1, rotate: 0, offsetX: 0, offsetY: 0 }), commit({ props: true }))),
+        btn('Reset position', () => (Object.assign(bg, { scale: 1, rotate: 0, offsetX: 0, offsetY: 0 }), commit({ props: true }))),
       ),
     );
   }
@@ -474,24 +475,24 @@ export function startEditor({ onData, hasRealData, getLastData }) {
         }, svgIcon(k), label)));
     if (kind === 'line')
       return [
-        field('Forma', picker),
+        field('Shape', picker),
         h('div', { class: 'grid2' },
-          field('Largo', slider(l, 'w', 1, 480, 1, 'px')),
-          field('Grosor', slider(l, 'thickness', 1, 40, 1, 'px')),
+          field('Length', slider(l, 'w', 1, 480, 1, 'px')),
+          field('Thickness', slider(l, 'thickness', 1, 40, 1, 'px')),
           field('Color', color(l, 'fill')),
-          field('Extremos', select(l, 'cap', [['round', 'Redondos'], ['square', 'Rectos']])),
+          field('Ends', select(l, 'cap', [['round', 'Round'], ['square', 'Square']])),
         ),
       ];
     return [
-      field('Forma', picker),
+      field('Shape', picker),
       h('div', { class: 'grid2' },
-        field('Ancho', slider(l, 'w', 1, 480, 1, 'px')),
-        field('Alto', slider(l, 'h', 1, 480, 1, 'px')),
-        field('Relleno', color(l, 'fill')),
-        field('Opacidad del relleno', slider(l, 'fillOpacity', 0, 1, 0.01)),
-        field('Borde', color(l, 'borderColor')),
-        field('Grosor del borde', slider(l, 'borderWidth', 0, 30, 1, 'px')),
-        kind === 'rect' ? field('Esquinas', slider(l, 'radius', 0, 240, 1, 'px')) : null,
+        field('Width', slider(l, 'w', 1, 480, 1, 'px')),
+        field('Height', slider(l, 'h', 1, 480, 1, 'px')),
+        field('Fill', color(l, 'fill')),
+        field('Fill opacity', slider(l, 'fillOpacity', 0, 1, 0.01)),
+        field('Border', color(l, 'borderColor')),
+        field('Border width', slider(l, 'borderWidth', 0, 30, 1, 'px')),
+        kind === 'rect' ? field('Corner radius', slider(l, 'radius', 0, 240, 1, 'px')) : null,
       ),
     ];
   }
@@ -505,7 +506,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       onChange: (v) => {
         l.font = v;
         ensureFont(v);
-        // si la fuente nueva no tiene ese grosor, usar el más cercano que sí tenga
+        // if the new font lacks that weight, use the closest one it has
         const avail = availableWeights(v);
         if (avail && !avail.includes(l.weight) && !(l.weight === 700 && Math.max(...avail) < 600))
           l.weight = avail.reduce((a, b) => (Math.abs(b - l.weight) < Math.abs(a - l.weight) ? b : a));
@@ -515,30 +516,30 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     });
     return [
       h('div', { class: 'grid2' },
-        field(h('span', {}, 'Fuente ', h('a', { href: 'https://fonts.google.com/', target: '_blank', rel: 'noopener' }, '(Google Fonts)')), fontPicker, 'div'),
-        field('Grosor', weightSel),
-        field('Tamaño', slider(l, 'size', 6, 200, 1, 'px')),
+        field(h('span', {}, 'Font ', h('a', { href: 'https://fonts.google.com/', target: '_blank', rel: 'noopener' }, '(Google Fonts)')), fontPicker, 'div'),
+        field('Weight', weightSel),
+        field('Size', slider(l, 'size', 6, 200, 1, 'px')),
         field('Color', color(l, 'color')),
-        field('Espaciado', slider(l, 'letterSpacing', -10, 30, 0.5, 'px')),
-        field('Contorno', slider(l, 'strokeWidth', 0, 12, 0.5, 'px')),
-        field('Color de contorno', color(l, 'strokeColor')),
-        field('Sombra', slider(l, 'shadow', 0, 40, 1, 'px')),
-        field('Color de sombra', color(l, 'shadowColor')),
+        field('Letter spacing', slider(l, 'letterSpacing', -10, 30, 0.5, 'px')),
+        field('Outline', slider(l, 'strokeWidth', 0, 12, 0.5, 'px')),
+        field('Outline color', color(l, 'strokeColor')),
+        field('Shadow', slider(l, 'shadow', 0, 40, 1, 'px')),
+        field('Shadow color', color(l, 'shadowColor')),
       ),
     ];
   }
 
-  // Grosores que la fuente trae de verdad. Si solo tiene delgados, se ofrece una negrita simulada (el navegador la engrosa).
+  // Weights the font really has. If it only has light ones, a faux bold is offered (the browser thickens it).
   function weightOptions(font, cur) {
     const avail = availableWeights(font) || [100, 200, 300, 400, 500, 600, 700, 800, 900];
     const opts = avail.map((w) => [w, `${w} · ${WEIGHT_NAMES[w] || ''}`.trim()]);
-    if (Math.max(...avail) < 600) opts.push([700, '700 · Negrita simulada']);
-    if (!opts.some(([w]) => w === cur)) opts.push([cur, `${cur} · no disponible en esta fuente`]);
+    if (Math.max(...avail) < 600) opts.push([700, '700 · Faux bold']);
+    if (!opts.some(([w]) => w === cur)) opts.push([cur, `${cur} · not available in this font`]);
     return opts.sort((a, b) => a[0] - b[0]);
   }
 
-  // ---------- controles genéricos ----------
-  // tag 'div' para controles compuestos (un <label> reenviaría los clics al primer input)
+  // ---------- generic controls ----------
+  // tag 'div' for compound controls (a <label> would forward clicks to the first input)
   function field(label, control, tag = 'label') {
     if (!control) return null;
     if (control.classList?.contains('color-field')) tag = 'div';
@@ -547,12 +548,12 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   function text(obj, key, after) {
     return h('input', { type: 'text', value: obj[key] ?? '', oninput: (e) => { obj[key] = e.target.value; commit(); after?.(); } });
   }
-  // Selector de color + fila de colores recientes (compartidos entre todos los selectores).
+  // Color picker + row of recent colors (shared by all pickers).
   function color(obj, key) {
     const input = h('input', {
       type: 'color', value: obj[key] || '#000000',
       oninput: (e) => { obj[key] = e.target.value; commit(); },
-      onchange: (e) => pushRecentColor(e.target.value), // al cerrar el selector
+      onchange: (e) => pushRecentColor(e.target.value), // when the picker closes
     });
     const row = h('div', { class: 'swatches' });
     row._fill = () => row.replaceChildren(...recentColors.map((c) =>
@@ -583,8 +584,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     return h('div', { class: 'slider', 'data-key': key }, rng, num, unit ? h('span', { class: 'unit' }, unit) : null);
   }
 
-  // ---------- vista previa: selección y arrastre ----------
-  // Capa bajo el puntero, de arriba hacia abajo, saltando bloqueadas y ocultas (estilo Figma).
+  // ---------- preview: selection and dragging ----------
+  // Layer under the pointer, top to bottom, skipping locked and hidden ones (Figma-style).
   function layerAt(x, y) {
     for (const el of document.elementsFromPoint(x, y)) {
       if (!el.classList.contains('cl-layer')) continue;
@@ -593,7 +594,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     }
     return null;
   }
-  const PX = () => preset.size / PREVIEW; // px de diseño por px de pantalla
+  const PX = () => preset.size / PREVIEW; // design px per screen px
   function bgCenter() {
     const fr = frame.getBoundingClientRect();
     const bg = preset.bg;
@@ -618,8 +619,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
 
   frame.addEventListener('pointerdown', (e) => {
     const bg = preset.bg;
-    // Con el fondo seleccionado, arrastrar en cualquier punto lo mueve (o lo rota con Shift);
-    // un clic sin arrastre selecciona lo que haya debajo.
+    // With the background selected, dragging anywhere moves it (or rotates it with Shift);
+    // a click without dragging selects whatever is underneath.
     if (selectedId === BG && bg.source !== 'none') {
       drag = e.shiftKey ? startRotate(e) : { mode: 'bg', sx: e.clientX, sy: e.clientY, x: bg.offsetX || 0, y: bg.offsetY || 0 };
       drag.click = { x: e.clientX, y: e.clientY };
@@ -646,7 +647,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       let sx = null, sy = null;
       if (magnet !== e.altKey) ({ sx, sy } = snap(drag.snap, nx, ny));
       else hideGuides();
-      // alineado: posición exacta (puede caer en medio píxel); suelto: entero
+      // snapped: exact position (may land on a half pixel); free: integer
       drag.l.x = sx ? +sx.pos.toFixed(2) : Math.round(nx);
       drag.l.y = sy ? +sy.pos.toFixed(2) : Math.round(ny);
     } else if (drag.mode === 'resize') {
@@ -659,11 +660,11 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     }
     commit();
   }
-  // ---------- geometría de las capas ----------
+  // ---------- layer geometry ----------
   const measureCtx = document.createElement('canvas').getContext('2d');
-  // Caja de una capa sin rotar, relativa a su centro, en px de diseño. Es la misma caja para la selección,
-  // las asas y el imán. En textos es la caja de la tinta (lo que se ve), no la caja de línea, que según la
-  // fuente trae aire arriba y abajo.
+  // Box of an unrotated layer, relative to its center, in design px. The same box is used for selection,
+  // handles and snapping. For text it is the ink box (what you see), not the line box, which depending on
+  // the font has extra space above and below.
   function localBox(l) {
     const el = renderer.nodeFor(l.id);
     if (!el) return null;
@@ -677,17 +678,17 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     const m = measureCtx.measureText(txt);
     const fa = m.fontBoundingBoxAscent, fd = m.fontBoundingBoxDescent;
     if (!(fa + fd) || !(m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) return box;
-    // medidas sin redondear y sin esperar al DOM (al escalar con las asas el DOM aún no se actualizó)
+    // unrounded measurements, without waiting for the DOM (while resizing with handles the DOM is not updated yet)
     (W = m.width), (H = l.size);
-    const base = -H / 2 + (H - (fa + fd)) / 2 + fa; // línea base (line-height: 1)
-    const pad = (l.strokeWidth || 0) / 2; // el contorno engorda la tinta
+    const base = -H / 2 + (H - (fa + fd)) / 2 + fa; // baseline (line-height: 1)
+    const pad = (l.strokeWidth || 0) / 2; // the outline makes the ink wider
     return {
       x0: -W / 2 - m.actualBoundingBoxLeft - pad, x1: -W / 2 + m.actualBoundingBoxRight + pad,
       y0: base - m.actualBoundingBoxAscent - pad, y1: base + m.actualBoundingBoxDescent + pad,
     };
   }
   const rad = (d) => ((d || 0) * Math.PI) / 180;
-  // Caja alineada a los ejes del lienzo de una capa ya rotada.
+  // Canvas-axis-aligned box of a rotated layer.
   function worldBox(l, b = localBox(l)) {
     if (!b) return null;
     const a = rad(l.rotate), c = Math.cos(a), s = Math.sin(a);
@@ -699,11 +700,11 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   }
 
-  // ---------- imán ----------
-  // Destinos: bordes y centro del lienzo, y bordes/centros de las otras capas visibles que caigan dentro del lienzo.
-  // Cada destino tiene un peso: cuanto mayor, más hay que acercarse. Así el lienzo (y su centro) gana cuando compiten
-  // con otras capas, y las capas solo atraen cuando de verdad estás cerca.
-  const SNAP_PX = 6; // tolerancia en px de pantalla para el lienzo
+  // ---------- snapping ----------
+  // Targets: canvas edges and center, plus edges/centers of the other visible layers that fall inside the canvas.
+  // Each target has a weight: the higher it is, the closer you must get. That way the canvas (and its center) wins
+  // when competing with other layers, and layers only attract when you are really close.
+  const SNAP_PX = 6; // tolerance in screen px for the canvas
   const W_CANVAS = 1, W_CENTER = 0.8, W_LAYER = 1.6;
   function snapContext(l) {
     const size = preset.size;
@@ -719,7 +720,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       for (const v of [b.y0, (b.y0 + b.y1) / 2, b.y1]) if (inside(v)) ty.push({ v, w: W_LAYER, span: [b.x0, b.x1] });
     }
     const b = worldBox(l) || { x0: l.x, x1: l.x, y0: l.y, y1: l.y };
-    // borde izq./centro/der. (y sup./centro/inf.) respecto a la posición de la capa
+    // left/center/right edge (and top/center/bottom) relative to the layer position
     return {
       tx, ty,
       ox: [b.x0 - l.x, (b.x0 + b.x1) / 2 - l.x, b.x1 - l.x],
@@ -744,7 +745,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     showSnapLine(snapH, sy, [px + ctx.ox[0], px + ctx.ox[2]]);
     return { sx, sy };
   }
-  // Guía rosa: solo el tramo que une la capa con aquello a lo que se alineó (el lienzo entero si es el lienzo).
+  // Pink guide: only the segment joining the layer and what it snapped to (the whole canvas if it is the canvas).
   function showSnapLine(el, hit, selfSpan) {
     el.hidden = !hit;
     if (!hit) return;
@@ -756,7 +757,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   }
   const hideGuides = () => ((snapV.hidden = true), (snapH.hidden = true));
 
-  // ---------- tamaño con las asas ----------
+  // ---------- resizing with handles ----------
   function startResize(e, hx, hy) {
     const l = selected();
     const b = l && !l.locked && localBox(l);
@@ -774,15 +775,15 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   function resizeMove(d, e, ddx, ddy) {
     const { l, hx, hy, w0, h0, b, s0 } = d;
     const a = rad(l.rotate), c = Math.cos(a), s = Math.sin(a);
-    const lx = ddx * c + ddy * s, ly = -ddx * s + ddy * c; // puntero en ejes de la capa
+    const lx = ddx * c + ddy * s, ly = -ddx * s + ddy * c; // pointer in the layer's axes
     let fx = hx ? (w0 + hx * lx) / w0 : 1;
     let fy = hy ? (h0 + hy * ly) / h0 : 1;
-    // textos siempre escalan parejo; formas solo con Shift en una esquina
+    // text always scales uniformly; shapes only with Shift on a corner
     const uniform = l.type !== 'shape' || (hx && hy && e.shiftKey);
-    // punto fijo: la esquina o el lado opuesto
+    // fixed point: the opposite corner or side
     const fixX = hx > 0 ? b.x0 : hx < 0 ? b.x1 : 0;
     const fixY = hy > 0 ? b.y0 : hy < 0 ? b.y1 : 0;
-    // imán (solo sin rotación): el borde que se mueve se pega a los destinos
+    // snapping (unrotated only): the moving edge sticks to targets
     let gx = null, gy = null;
     if (magnet !== e.altKey && !((l.rotate || 0) % 360)) {
       const wfx = d.x + fixX, wfy = d.y + fixY;
@@ -798,7 +799,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     }
     fx = Math.max(fx, 0.02);
     fy = Math.max(fy, 0.02);
-    const exact = !!(gx || gy); // alineado: se guardan decimales para que el borde caiga justo en la guía
+    const exact = !!(gx || gy); // snapped: keep decimals so the edge lands exactly on the guide
     const num = (v) => (exact ? +v.toFixed(2) : Math.round(v));
     if (l.type === 'shape') {
       if (hx) l.w = Math.max(1, num(s0.w * fx));
@@ -813,8 +814,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       if (s0.shadow) l.shadow = +(s0.shadow * k).toFixed(2);
       fx = fy = k;
     }
-    // caja nueva (en textos se vuelve a medir: la tinta no escala exactamente lineal) y posición corregida
-    // para que el punto fijo no se mueva
+    // new box (text is measured again: ink does not scale exactly linearly) and a corrected position
+    // so the fixed point stays put
     const nb = (l.type !== 'shape' && localBox(l)) || { x0: b.x0 * fx, x1: b.x1 * fx, y0: b.y0 * fy, y1: b.y1 * fy };
     const nfx = hx > 0 ? nb.x0 : hx < 0 ? nb.x1 : 0;
     const nfy = hy > 0 ? nb.y0 : hy < 0 ? nb.y1 : 0;
@@ -831,14 +832,14 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     const d = drag;
     drag = null;
     if (d.moved) return renderProps();
-    // clic sin arrastre con el fondo seleccionado: seleccionar lo que haya debajo
+    // click without drag while the background is selected: select what is underneath
     if (d.click) {
       const l = layerAt(d.click.x, d.click.y);
       selectLayer(l ? l.id : null);
     }
   }
 
-  // Rueda = escala del fondo (solo con el fondo seleccionado)
+  // Wheel = background scale (only with the background selected)
   let wheelT;
   frame.addEventListener('wheel', (e) => {
     if (selectedId !== BG || preset.bg.source === 'none') return;
@@ -882,7 +883,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     rotHandle.hidden = !isBg;
     selBox.classList.toggle('bg', isBg);
     if (isBg) {
-      // el fondo puede salirse del lienzo: se marca el lienzo completo y el asa de rotación arriba
+      // the background can extend past the canvas: mark the whole canvas, with the rotate handle on top
       selBox.hidden = false;
       selBox.classList.remove('locked');
       selBox.dataset.handles = '';
@@ -892,7 +893,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     const l = selected();
     const b = l && l.visible !== false && localBox(l);
     if (!b) return (selBox.hidden = true);
-    // la caja se dibuja rotada con la capa, justo sobre su caja local (la misma que usa el imán)
+    // the box is drawn rotated with the layer, right over its local box (the same one snapping uses)
     const k = PX(), a = rad(l.rotate);
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
     const wx = l.x + cx * Math.cos(a) - cy * Math.sin(a), wy = l.y + cx * Math.sin(a) + cy * Math.cos(a);
@@ -905,7 +906,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       transform: l.rotate ? `rotate(${l.rotate}deg)` : '',
     });
   }
-  // ---------- inicio ----------
+  // ---------- startup ----------
 
   function refreshAll() {
     renderPresetSelect();
@@ -916,10 +917,10 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     commit();
   }
   refreshAll();
-  liveBadge.textContent = hasRealData() ? '● Datos en vivo de CAM' : '○ Datos de demostración';
+  liveBadge.textContent = hasRealData() ? LIVE_TEXT : DEMO_TEXT;
 }
 
-// ---------- utilidades DOM ----------
+// ---------- DOM helpers ----------
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {

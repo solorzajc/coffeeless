@@ -1,9 +1,9 @@
-// Estado persistente: presets en localStorage y archivos locales en IndexedDB.
-// El navegador del Kraken y el de configuración de CAM comparten el mismo almacenamiento.
+// Persistent state: presets in localStorage and uploaded files in IndexedDB.
+// CAM's Kraken browser and configuration browser share the same storage.
 
 const KEY = 'coffeeless.state.v1';
-export const BASE = 240; // tamaño lógico de diseño (Kraken Plus: 240×240)
-export const SCHEMA = 2; // versión del esquema de preset (ver migratePreset)
+export const BASE = 240; // logical design size (Kraken Plus: 240×240)
+export const SCHEMA = 2; // preset schema version (see migratePreset)
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -12,9 +12,9 @@ export function newLayer(type, extra = {}) {
   if (type === 'sensor')
     return { ...common, metric: 'cpu_temp', format: 'd0u', unit: 'C', prefix: '', suffix: '', ...textStyle(), ...extra };
   if (type === 'clock') return { ...common, clock: 'time', format: 'HHmm', prefix: '', suffix: '', ...textStyle(), ...extra };
-  if (type === 'text') return { ...common, text: 'Texto', ...textStyle(), ...extra };
+  if (type === 'text') return { ...common, text: 'Text', ...textStyle(), ...extra };
   if (type === 'shape') return { ...common, ...shapeDefaults(), ...extra };
-  throw new Error('tipo desconocido ' + type);
+  throw new Error('unknown layer type ' + type);
 }
 
 function shapeDefaults() {
@@ -23,12 +23,12 @@ function shapeDefaults() {
     w: 120, h: 40, radius: 8,
     fill: '#000000', fillOpacity: 0.6,
     borderColor: '#ffffff', borderWidth: 0,
-    thickness: 3, cap: 'round', // solo línea (el color es fill/fillOpacity, el largo es w)
+    thickness: 3, cap: 'round', // line only (color is fill/fillOpacity, length is w)
   };
 }
 
-// Lleva un preset de cualquier versión anterior al esquema actual. Idempotente.
-// v1 → v2: hora/fecha pasan de "sensor" a su propio tipo "clock"; las formas reciben `shape` y campos de línea.
+// Brings a preset from any older version up to the current schema. Idempotent.
+// v1 → v2: time/date move from "sensor" to their own "clock" type; shapes get `shape` and the line fields.
 export function migratePreset(p) {
   if (!p || (p.schema || 1) >= SCHEMA) return p;
   p.layers = (p.layers || []).map((l) => {
@@ -57,7 +57,7 @@ function textStyle() {
   };
 }
 
-export function newPreset(name = 'Mi pantalla') {
+export function newPreset(name = 'My screen') {
   return {
     id: uid(),
     name,
@@ -91,7 +91,7 @@ export function saveState(state) {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch (e) {
-    console.warn('No se pudo guardar', e);
+    console.warn('Could not save', e);
   }
 }
 
@@ -109,7 +109,7 @@ export function activePreset(state) {
   return state.presets.find((p) => p.id === state.activeId) || state.presets[0];
 }
 
-// ---------- IndexedDB para archivos subidos ----------
+// ---------- IndexedDB for uploaded files ----------
 let dbp;
 function db() {
   if (!dbp)
@@ -134,7 +134,7 @@ export const putMedia = async (blob, id = uid()) => (await tx('readwrite', (s) =
 export const getMedia = (id) => tx('readonly', (s) => s.get(id));
 export const deleteMedia = (id) => tx('readwrite', (s) => s.delete(id));
 
-// ---------- Exportar / importar ----------
+// ---------- Export / import ----------
 const blobToDataURL = (b) =>
   new Promise((res, rej) => {
     const r = new FileReader();
@@ -154,7 +154,7 @@ export async function exportPreset(preset) {
 
 export async function importPreset(json) {
   const p = json?.preset || json;
-  if (!p || !Array.isArray(p.layers) || !p.bg) throw new Error('El archivo no es un preset válido');
+  if (!p || !Array.isArray(p.layers) || !p.bg) throw new Error('The file is not a valid preset');
   migratePreset(p);
   p.id = uid();
   p.layers.forEach((l) => (l.id = uid()));

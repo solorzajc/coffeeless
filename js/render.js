@@ -1,4 +1,4 @@
-// Dibuja un preset en un contenedor. Lo usan tanto la pantalla del Kraken como la vista previa del editor.
+// Draws a preset into a container. Used by both the Kraken screen and the editor preview.
 import { getMedia } from './state.js';
 import { formatMetric, formatClock } from './sensors.js';
 import { FONT_CATALOG } from './fonts.js';
@@ -7,7 +7,7 @@ const loadedFonts = new Set();
 const SYSTEM_FONTS = new Set(['system-ui', 'sans-serif', 'serif', 'monospace', 'Arial', 'Georgia', 'Impact', 'Verdana', 'Courier New', 'Segoe UI']);
 
 let weightsOf;
-// Pesos a pedir: rango completo si es variable ("100..900"), lista si son estáticos ("400;700").
+// Weights to request: the full range for variable fonts ("100..900"), a list for static ones ("400;700").
 function weightSpec(family) {
   weightsOf ??= new Map(FONT_CATALOG.map((f) => [f[0], f[2]]));
   const w = weightsOf.get(family);
@@ -15,7 +15,7 @@ function weightSpec(family) {
 }
 export const isFontLoaded = (family) => loadedFonts.has(family);
 
-// Pesos reales de una familia del catálogo (p. ej. [400] o [100, 200, …, 900]); null si no está en el catálogo.
+// Real weights of a catalog family (e.g. [400] or [100, 200, …, 900]); null if it is not in the catalog.
 export function availableWeights(family) {
   weightsOf ??= new Map(FONT_CATALOG.map((f) => [f[0], f[2]]));
   const w = weightsOf.get(family);
@@ -37,14 +37,15 @@ export function ensureFont(family) {
   link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}${weightSpec(family)}&display=swap`;
   document.head.appendChild(link);
 }
-ensureFont('Inter'); // fuente por defecto, también desde Google Fonts
+ensureFont('Inter'); // default font, also from Google Fonts
 
+const LOAD_ERROR = 'Could not load the file. Make sure the URL opens the GIF, image or video directly.';
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v)(\?|#|$)/i;
 
-export const UNUSABLE_URL_MSG = 'Este enlace no se puede usar como fondo. Prueba con otro, o descarga el archivo y súbelo desde "Archivo de mi PC".';
+export const UNUSABLE_URL_MSG = 'This link can\'t be used as a background. Try another one, or download the file and upload it with "File from my PC".';
 
-// Descarta enlaces que sabemos que no funcionan desde una página estática.
-// Páginas de pin y videos HLS (.m3u8): solo existen como HLS y están bloqueados por CORS (confirmado).
+// Rejects links we know cannot work from a static page.
+// Pin pages and HLS videos (.m3u8): they only exist as HLS and are blocked by CORS (confirmed).
 export function resolveMediaUrl(url) {
   const u = (url || '').trim();
   if (!u) return { url: '' };
@@ -71,7 +72,7 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
   let bgKey = '';
   let bgEl = null;
   let objectUrl = null;
-  const nodes = new Map(); // id -> elemento
+  const nodes = new Map(); // id -> element
 
   function setScale(px) {
     const size = preset?.size || 240;
@@ -97,12 +98,12 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
         isVideo = VIDEO_EXT.test(src);
       } else if (bg.source === 'local' && bg.mediaId) {
         const blob = await getMedia(bg.mediaId).catch(() => null);
-        if (key !== bgKey) return; // cambió mientras cargaba
+        if (key !== bgKey) return; // changed while loading
         if (blob) {
           objectUrl = URL.createObjectURL(blob);
           src = objectUrl;
           isVideo = (blob.type || '').startsWith('video/');
-        } else onMediaStatus?.({ error: 'No encontré el archivo subido en este navegador. Vuelve a subirlo.' });
+        } else onMediaStatus?.({ error: 'The uploaded file is not in this browser. Please upload it again.' });
       }
       if (src) {
         bgEl = makeMedia(src, isVideo, key);
@@ -123,13 +124,13 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
     el.onerror = () => {
       if (key !== bgKey) return;
       if (!isVideo) {
-        // quizá es un video sin extensión
+        // maybe it is a video without an extension
         const v = makeMedia(src, true, key);
-        v.onerror = () => key === bgKey && onMediaStatus?.({ error: 'No se pudo cargar el archivo. Revisa que la URL abra el GIF, imagen o video directamente.' });
+        v.onerror = () => key === bgKey && onMediaStatus?.({ error: LOAD_ERROR });
         el.replaceWith(v);
         bgEl = v;
         updateBg(preset.bg);
-      } else onMediaStatus?.({ error: 'No se pudo cargar el archivo. Revisa que la URL abra el GIF, imagen o video directamente.' });
+      } else onMediaStatus?.({ error: LOAD_ERROR });
     };
     el.onload = el.onloadeddata = () => key === bgKey && onMediaStatus?.({ ok: true });
     el.src = src;
@@ -145,7 +146,7 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
     el.style.display = l.visible === false ? 'none' : '';
     if (l.type === 'shape') {
       const kind = l.shape || 'rect';
-      // la línea usa solo la opacidad de la capa (sin opacidad de relleno aparte)
+      // a line only uses the layer opacity (no separate fill opacity)
       el.style.background = hexA(l.fill, kind === 'line' ? 1 : l.fillOpacity ?? 1);
       if (kind === 'line') {
         const t = Math.max(1, l.thickness || 1);
@@ -184,7 +185,7 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
       if (el) el.textContent = textOf(l);
     }
   }
-  // El reloj avanza por su cuenta, aunque CAM no mande datos.
+  // Clocks tick on their own, even when CAM sends no data.
   setInterval(() => refreshLive(['clock']), 1000);
 
   function setPreset(p) {

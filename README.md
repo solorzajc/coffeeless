@@ -1,31 +1,59 @@
 # coffeeless
 
-Web integration para la pantalla LCD de los NZXT Kraken (diseñada para el Kraken Plus, 240×240) dentro de NZXT CAM.
-Sin build, sin servidor y sin analítica: HTML, CSS y JavaScript servidos por GitHub Pages.
+A free, open-source screen designer for NZXT Kraken LCDs, running as a **Web Integration** inside NZXT CAM.
 
-## Qué hace
+Designed and tested on the Kraken Plus (1.54", 240×240). Designs use a 240×240 logical canvas that is scaled to whatever
+resolution CAM reports, so other Kraken LCDs should work too.
 
-- Render **cuadrado completo**: no recorta a círculo. La guía circular del editor solo sirve de referencia.
-- Fondo: color, URL (GIF, imagen, MP4/WebM) o archivo de tu PC, con escala, rotación, desplazamiento y opacidad.
-- Capas: **sensores**, **textos** y **formas** (rectángulos con esquinas redondeadas, relleno y borde, para tapar partes del GIF).
-- Cualquier fuente de [Google Fonts](https://fonts.google.com/), más tamaño, grosor, color, espaciado, contorno y sombra.
-- Sensores: temperatura, uso, frecuencia y consumo de CPU y GPU; temperatura del líquido; memoria usada, libre y total; hora y fecha. Cada uno con su formato (`53°C`, `53.0°`, `53`, `37%`, `%37`, `13846 MB`, `13.5 GB`…), más texto antes y después del valor.
-- Varios presets, exportar e importar como `.json` (el archivo de fondo subido viaja dentro del export).
+No build step, no server, no accounts and no analytics: just HTML, CSS and JavaScript served from GitHub Pages.
 
-## Uso en CAM
+## Features
 
-1. CAM → **Lighting** → modo **Web Integration** → **Custom** → **Edit**.
-2. URL: `https://solorzajc.github.io/coffeeless/`
-3. La ventana de configuración muestra el editor; la pantalla del Kraken muestra el preset activo y se actualiza sola al guardar.
+- **Full square render.** Nothing is cropped to a circle; the round guide in the editor is only a visual aid.
+- **Background:** a solid color, a URL (GIF, image, MP4/WebM) or a file from your PC, with scale, rotation, offset and opacity.
+  Drag it in the preview, use the mouse wheel to scale and Shift+drag (or the handle) to rotate.
+- **Layers:**
+  - **Sensors:** CPU and GPU temperature, load, clock and power; liquid temperature; memory used, free and total.
+    Each one has its own formats (`53°C`, `53.0°`, `37%`, `13.5 GB`, `4.65 GHz`…) plus optional text before and after the value.
+  - **Clock:** time or date in several formats.
+  - **Text** in any [Google Fonts](https://fonts.google.com/) family (searchable picker with live preview, only the real weights
+    of each font), plus size, color, letter spacing, outline and shadow.
+  - **Shapes:** rectangles with rounded corners, ellipses and lines, with fill and border (handy for covering parts of a GIF).
+- **Editor:** drag to move, handles to resize, snapping with guides (canvas edges and center, other layers),
+  Figma-style locking, show/hide, reorder, arrow-key nudging and recent colors.
+- **Presets:** as many as you want. Export and import them as `.coffeeless.json` files; an uploaded background file
+  travels inside the export.
+- **Diagnostics overlay** (magnifier button) to check what CAM is sending, shown on the Kraken and in the preview.
 
-Fuera de CAM el editor funciona igual, con datos de demostración.
+## Using it in NZXT CAM
 
-## Notas
+1. Open CAM → **Lighting** → choose the **Web Integration** mode → **Custom** → **Edit**.
+2. Set the URL to `https://solorzajc.github.io/coffeeless/`
+3. The configuration window shows the editor. The Kraken screen shows the active preset and updates as soon as you
+   change something.
 
-- Pinterest: pega la dirección del archivo (`i.pinimg.com/...gif` o `v1.pinimg.com/...mp4`), no la del pin. Los enlaces `.m3u8` de Pinterest se intentan convertir a su versión MP4.
-- Los presets viven en el almacenamiento del navegador de CAM. Exporta un respaldo de vez en cuando.
-- Los diseños usan un lienzo lógico de 240×240 que se escala a la resolución que reporta CAM.
+Outside of CAM the editor works the same way, using demo sensor data (the badge in the top bar tells you which one you see).
 
-## Licencia
+## Notes
 
-MIT. Proyecto independiente, sin afiliación con NZXT.
+- Presets are stored in CAM's browser storage. Export a backup now and then.
+- Background URLs must point directly to the file (for example a `.gif` or `.mp4`), not to a page that contains it.
+  Streaming playlists (`.m3u8`) are not supported; download the file and upload it instead.
+- The only external requests are Google Fonts and the background URLs you enter yourself.
+
+## Running it locally
+
+There is nothing to install or build. Serve the repository root with any static server:
+
+```
+python -m http.server 8765
+```
+
+- Editor: <http://localhost:8765/>
+- Kraken view: <http://localhost:8765/?kraken=1> (in a 240×240 window). Add `&debug=1` to show diagnostics.
+
+Both views share `localStorage`, so editing in one updates the other, just like in CAM.
+
+## License
+
+[MIT](LICENSE). Independent project, not affiliated with or endorsed by NZXT.
