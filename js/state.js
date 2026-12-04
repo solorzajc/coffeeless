@@ -1,6 +1,8 @@
 // Persistent state: presets in localStorage and uploaded files in IndexedDB.
 // CAM's Kraken browser and configuration browser share the same storage.
 
+import { EXAMPLES } from './examples.js';
+
 const KEY = 'coffeeless.state.v1';
 export const BASE = 240; // logical design size (Kraken Plus: 240×240)
 export const SCHEMA = 2; // preset schema version (see migratePreset)
@@ -82,8 +84,16 @@ export function loadState() {
       }
     }
   } catch {}
-  const p = newPreset();
-  return { version: 1, rev: 0, activeId: p.id, presets: [p] };
+  // First run: the example presets (the first one active) plus an editable basic one.
+  const presets = [...EXAMPLES.map(fromTemplate), newPreset()];
+  return { version: 1, rev: 0, activeId: presets[0].id, presets };
+}
+
+function fromTemplate(t) {
+  const p = migratePreset(JSON.parse(JSON.stringify(t)));
+  p.id = uid();
+  p.layers.forEach((l) => (l.id = uid()));
+  return p;
 }
 
 export function saveState(state) {

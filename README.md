@@ -7,7 +7,15 @@ resolution CAM reports, so other Kraken LCDs should work too.
 
 No build step, no server, no accounts and no analytics: just HTML, CSS and JavaScript served from GitHub Pages.
 
+<p align="center">
+  <img src="docs/preview.png" alt="A coffeeless screen: animated landscape background with the time, date, GPU power and CPU temperature" width="300">
+</p>
+
+![The coffeeless editor running inside NZXT CAM](docs/in-cam.png)
+
 ## Features
+
+![Editing a layer: live preview on the left, its properties on the right](docs/editor.png)
 
 - **Full square render.** Nothing is cropped to a circle; the round guide in the editor is only a visual aid.
 - **Background:** a solid color, a URL (GIF, image, MP4/WebM) or a file from your PC, with scale, rotation, offset and opacity.
@@ -23,6 +31,8 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
   or *below 10 % free memory → red*; the first rule that matches (top to bottom, drag to reorder) wins. A layer can also be
   shown only while an alert is active, for example a "HOT" label. Alerts are edited in their own window, with a preview
   where *Try a value* simulates the sensor.
+
+  ![The alerts window: a preview, the watched sensor and two rules](docs/alerts.png)
 - **Editor:** drag to move, handles to resize, snapping with guides (canvas edges and center, other layers),
   Figma-style locking, show/hide, reorder, arrow-key nudging and recent colors.
 - **Presets:** as many as you want. **Share** copies a link that contains the whole preset (nothing is uploaded
@@ -31,10 +41,17 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
 
 ## Using it in NZXT CAM
 
+**[Open in NZXT CAM ↗](https://cam-redirect.nzxt.com/action/load-web-integration?url=https://solorzajc.github.io/coffeeless/)**
+(or [NZXT CAM Beta ↗](https://cam-beta-redirect.nzxt.com/action/load-web-integration?url=https://solorzajc.github.io/coffeeless/))
+loads it in CAM with one click. To set it up by hand:
+
 1. Open CAM → **Lighting** → choose the **Web Integration** mode → **Custom** → **Edit**.
 2. Set the URL to `https://solorzajc.github.io/coffeeless/`
 3. The configuration window shows the editor. The Kraken screen shows the active preset and updates as soon as you
    change something.
+
+The first time you open it there are two example presets (animated backgrounds, time, date, sensors and an "alert!"
+label that only appears when the CPU runs hot) and a basic one to start from.
 
 Outside of CAM the editor works the same way, using demo sensor data (the badge in the top bar tells you which one you see).
 
@@ -50,10 +67,20 @@ download includes it.
 
 ## Notes
 
-- Presets are stored in CAM's browser storage. Download a backup file now and then.
+- Presets are stored in CAM's browser storage, on your PC only. Download a backup file now and then.
 - Background URLs must point directly to the file (for example a `.gif` or `.mp4`), not to a page that contains it.
   Streaming playlists (`.m3u8`) are not supported; download the file and upload it instead.
-- The only external requests are Google Fonts and the background URLs you enter yourself.
+
+## Privacy
+
+- **No accounts, no analytics, no tracking, no cookies.** There is no server: GitHub Pages only serves the static files.
+- **Your presets stay on your PC**, in the browser storage of CAM (or of the browser you use). Background files you upload
+  are stored there too and are never sent anywhere.
+- **Share links contain the preset itself**, compressed inside the link. Nothing is uploaded; whoever has the link can
+  read the preset, nothing else.
+- **The only external requests** are [Google Fonts](https://fonts.google.com/) (to draw the fonts you pick) and the
+  background URLs used in your presets.
+- Sensor data from CAM is only used to draw the screen and never leaves your PC.
 
 ## Troubleshooting
 
@@ -63,6 +90,8 @@ download includes it.
   are kept.
 - **Nothing changes on the Kraken.** Open the diagnostics (magnifier button) to see whether CAM is sending data and
   which preset the Kraken is showing.
+
+  <img src="docs/diagnostics.png" alt="The diagnostics overlay: CAM data, sensors, screen size, background, fonts and preset" width="300">
 
 ## Running it locally
 
