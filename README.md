@@ -116,8 +116,8 @@ cache headers, so CAM may keep old copies of some files and mix them with new on
 
 Both views share `localStorage`, so editing in one updates the other, just like in CAM.
 
-Storage is separate for each address, so to see the app as a new user, open the same server at one you haven't used yet:
-`http://127.0.0.2:8765/`, `http://127.0.0.3:8765/`… Your presets stay where they are, under the original address.
+To see the app as a new user, start the server with `python tools/serve.py 8765 --fresh` and reload the page. This deletes
+the presets and files saved at that local address, once per start; what you do afterwards is kept.
 
 ## License
 
