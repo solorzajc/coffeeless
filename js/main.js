@@ -1,8 +1,8 @@
 // Entry point. CAM opens the same URL twice:
 //  - with ?kraken=1 in a hidden browser that is streamed to the Kraken's screen
 //  - without it in the configuration window (the editor runs there)
-import { loadState, activePreset, readRev, STORAGE_KEY } from './state.js';
-import { createRenderer } from './render.js';
+import { loadState, activePreset, readRev, STORAGE_KEY, BLACK } from './state.js';
+import { createRunner, createStack, presetById, readWindow, tellShowing, WINDOW_KEY } from './routines.js';
 import { createDiagnostics } from './diag.js';
 import { demoData } from './sensors.js';
 
@@ -36,22 +36,39 @@ else import('./editor.js').then((m) => m.startEditor({ onData, hasRealData, getL
 function startDisplay() {
   document.body.classList.add('kraken');
   const root = document.getElementById('app');
-  const r = createRenderer(root);
+  const screen = createStack(root);
+  const runner = createRunner();
   let state = loadState();
   let rev = state.rev;
-  const fit = () => r.setScale(window.nzxt?.v1?.width || Math.min(innerWidth, innerHeight) || 240);
-  const apply = () => {
-    r.setPreset(activePreset(state));
-    fit();
-    diag.toggle(params.get('debug') === '1' || !!state.debug);
-  };
+  let data = {};
+  let showing = state.activeId;
+  const fit = () => screen.setScale(window.nzxt?.v1?.width || Math.min(innerWidth, innerHeight) || 240);
   const diag = createDiagnostics(document.body, {
     title: 'Diagnostics · Kraken',
-    onData, getLastData: () => lastData, isReal: hasRealData, getState: () => state, getMediaStatus: r.mediaStatus,
+    onData, getLastData: () => lastData, isReal: hasRealData, getState: () => state, getMediaStatus: screen.mediaStatus,
+    getPreset: () => (showing === BLACK ? { name: 'Black screen', layers: [], bg: { source: 'none' } } : presetById(state, showing)),
   });
+  // Routines choose the preset, unless they are off or a preset is being edited in the configuration window.
+  function decide() {
+    const win = readWindow();
+    let next = null;
+    showing = activePreset(state).id;
+    if (state.routines.on && !win?.editing) {
+      const d = runner.step(state, data);
+      ({ show: showing, next } = d);
+      if (win) tellShowing(d, rev);
+    } else runner.pause();
+    screen.show(showing, next);
+  }
+  const apply = () => {
+    screen.update(state.presets);
+    fit();
+    decide();
+    diag.toggle(params.get('debug') === '1' || !!state.debug);
+  };
   apply();
   addEventListener('resize', fit);
-  onData((d) => r.setData(d));
+  onData((d) => ((data = d || {}), screen.setData(data)));
   // Changes from the editor: storage event + fallback polling
   const reload = () => {
     const nr = readRev();
@@ -61,6 +78,9 @@ function startDisplay() {
       apply();
     }
   };
-  addEventListener('storage', (e) => e.key === STORAGE_KEY && reload());
-  setInterval(reload, 1000);
+  addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) reload();
+    else if (e.key === WINDOW_KEY) decide();
+  });
+  setInterval(() => (reload(), decide()), 1000);
 }

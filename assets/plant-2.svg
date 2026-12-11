@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="480" height="480">
+<style>@keyframes sway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}.sway{transform-origin:120px 186px;animation:sway 5s ease-in-out infinite}@keyframes drift{50%{transform:translateX(10px)}}.drift{animation:drift 14s ease-in-out infinite}</style>
+<rect width="240" height="240" fill="#8fd0ee"/>
+<circle cx="120" cy="134" r="70" fill="#b9e4f6"/>
+<g class="drift"><path transform="translate(48 92) scale(1.1)" d="M-22 8A9 9 0 0 1 -18 -8 13 13 0 0 1 6 -12 11 11 0 0 1 20 8z" fill="#eaf8ff"/></g><g class="drift"><path transform="translate(196 112) scale(0.9)" d="M-22 8A9 9 0 0 1 -18 -8 13 13 0 0 1 6 -12 11 11 0 0 1 20 8z" fill="#eaf8ff"/></g>
+<path d="M0 190Q60 176 120 184T240 182V240H0z" fill="#6fc07a"/>
+<path d="M0 200Q60 188 120 195T240 193V240H0z" fill="#7a4a2e"/>
+<path d="M0 222Q70 212 130 219T240 216V240H0z" fill="#5f3722"/>
+<path d="M84 189Q120 170 156 189Q120 198 84 189z" fill="#8b5836"/>
+<g fill="#a87650"><ellipse cx="70" cy="209" rx="5" ry="3"/><ellipse cx="163" cy="206" rx="6" ry="3.5"/><ellipse cx="136" cy="226" rx="4" ry="2.5"/><ellipse cx="96" cy="221" rx="3" ry="2"/></g>
+<path d="M58 187l-3-9M62 186l1-11M66 186l5-8M176 184l-4-8M180 184l0-10M184 184l4-8" stroke="#48a45a" stroke-width="2.6" stroke-linecap="round"/>
+<g class="sway">
+<path d="M120 187C114 160 126 142 120 106" stroke="#2f8f46" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+<g transform="translate(119 168) rotate(-64)"><path d="M0 0C-16.8 -12.0 -14.3 -32.0 0 -40C14.3 -32.0 16.8 -12.0 0 0z" fill="#4caf5a"/><path d="M0 -3V-31.2" stroke="#256f37" stroke-width="1.6" stroke-linecap="round"/></g><g transform="translate(120 158) rotate(60)"><path d="M0 0C-17.6 -12.6 -15.0 -33.6 0 -42C15.0 -33.6 17.6 -12.6 0 0z" fill="#62c26c"/><path d="M0 -3V-32.8" stroke="#256f37" stroke-width="1.6" stroke-linecap="round"/></g>
+<g transform="translate(122 140) rotate(-54)"><path d="M0 0C-14.3 -10.2 -12.1 -27.2 0 -34C12.1 -27.2 14.3 -10.2 0 0z" fill="#62c26c"/><path d="M0 -3V-26.5" stroke="#256f37" stroke-width="1.6" stroke-linecap="round"/></g><g transform="translate(122 130) rotate(52)"><path d="M0 0C-14.3 -10.2 -12.1 -27.2 0 -34C12.1 -27.2 14.3 -10.2 0 0z" fill="#4caf5a"/><path d="M0 -3V-26.5" stroke="#256f37" stroke-width="1.6" stroke-linecap="round"/></g>
+<path d="M120 112C108 106 108 92 120 80C132 92 132 106 120 112z" fill="#f48fb1"/>
+<path d="M120 114C108 112 106 102 110 96 114 104 118 104 120 98 122 104 126 104 130 96 134 102 132 112 120 114z" fill="#4caf5a"/>
+</g>
+</svg>

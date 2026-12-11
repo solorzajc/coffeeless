@@ -1,11 +1,13 @@
 // Editor: runs in CAM's configuration window (or in any browser, for designing).
-import { loadState, saveState, activePreset, newPreset, newLayer, putMedia, deleteMedia, exportPreset, importPreset, uid } from './state.js';
+import { loadState, saveState, activePreset, newPreset, newLayer, putMedia, deleteMedia, exportPreset, importPreset, cleanRoutines, uid } from './state.js';
+import { h, btn } from './dom.js';
 import { createRenderer, ensureFont, resolveMediaUrl, availableWeights } from './render.js';
 import { icon as svgIcon } from './icons.js';
 import { createDiagnostics } from './diag.js';
 import { createFontPicker } from './fontpicker.js';
 import { presetToLink, shareCodeFrom, presetFromCode } from './share.js';
-import { METRICS, metricById, formatsFor, CLOCKS, clockById, alertMetricOf, alertUnit, alertRange, alertValue, activeAlertIndex, shadowedAlerts, withMetric } from './sensors.js';
+import { METRICS, metricById, formatsFor, CLOCKS, clockById, alertMetricOf, alertUnit, alertRange, alertValue, activeAlertIndex, shadowedAlerts, withMetric, clampAlert } from './sensors.js';
+import { createRoutinesUI } from './routines-ui.js';
 
 
 const PREVIEW = 360; // on-screen px for the preview
@@ -33,6 +35,8 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   const prefs = loadPrefs();
   let recentColors = Array.isArray(prefs.recentColors) ? prefs.recentColors : [];
   let magnet = prefs.magnet !== false;
+
+  let saveT;
 
   const app = document.getElementById('app');
   app.innerHTML = '';
@@ -81,11 +85,11 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   const toolbar = h('div', { class: 'toolbar', role: 'toolbar' },
     toolToggle('magnet', 'Snapping', 'Snap to the canvas and other layers. Hold Alt while dragging to skip it (or to use it while it is off)', magnet, (v) => { magnet = v; savePref('magnet', v); }),
     toolToggle('guide', 'Round guide', 'Edge of the round screen (editor only)', !guide.hidden, (v) => { guide.hidden = !v; savePref('guide', v); }),
-    toolToggle('diag', 'Diagnostics', 'Shown on the Kraken and in this preview', !!state.debug, (v) => { state.debug = v; commit(); }),
+    toolToggle('diag', 'Diagnostics', 'Shown on the Kraken and in this preview', !!state.debug, (v) => { state.debug = v; commit({ edit: false }); }),
     h('span', { class: 'tool-sep' }),
     // Editor-only views (they don't change the preset or the Kraken); reset when the editor opens.
-    toolToggle('image', 'Show background', 'Hide it to see only the layers (editor only)', true, (v) => frame.classList.toggle('no-bg', !v)),
-    toolToggle('layers', 'Show layers', 'Hide them to see only the background (editor only)', true, (v) => { frame.classList.toggle('no-layers', !v); drawSelection(); }),
+    toolToggle('image', 'Show background', 'Hide it to see only the layers (editor only)', true, (v) => { frame.classList.toggle('no-bg', !v); routines.edit(); }),
+    toolToggle('layers', 'Show layers', 'Hide them to see only the background (editor only)', true, (v) => { frame.classList.toggle('no-layers', !v); drawSelection(); routines.edit(); }),
     h('span', { class: 'tool help', tabindex: 0, 'aria-label': 'Shortcuts' }, svgIcon('help'),
       tip('Shortcuts',
         'Drag: move · Handles: resize (Shift: keep proportions)',
@@ -113,10 +117,16 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     propsPanel,
   );
 
-  app.append(header, h('main', {}, stage, side), importInput, toastHost);
+  // Routines: strip under the header and the Editing / Live switch above the preview. Touching the preset goes to Editing.
+  const routines = createRoutinesUI({ getState: () => state, save: saveSoon, onData, frame, guide, size: PREVIEW });
+  toolbar.after(routines.liveBar);
+  side.addEventListener('pointerdown', routines.edit, true);
+  side.addEventListener('focusin', routines.edit);
+
+  app.append(header, routines.strip, h('main', {}, stage, side), importInput, toastHost);
 
   const renderer = createRenderer(frame, { onMediaStatus: showMediaStatus });
-  frame.insertBefore(renderer.canvas, guide);
+  frame.prepend(renderer.canvas); // under the Live view and the guide
   const diag = createDiagnostics(frame, {
     title: 'Diagnostics · editor',
     onData, getLastData, isReal: hasRealData, getState: () => state, getMediaStatus: renderer.mediaStatus,
@@ -134,12 +144,15 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   });
 
   // ---------- save ----------
-  let saveT;
-  function commit({ list = false, props = false } = {}) {
-    renderer.setPreset(preset);
-    renderer.setScale(PREVIEW);
+  function saveSoon() {
     clearTimeout(saveT);
     saveT = setTimeout(() => saveState(state), 120);
+  }
+  function commit({ list = false, props = false, edit = true } = {}) {
+    if (edit) routines.edit();
+    renderer.setPreset(preset);
+    renderer.setScale(PREVIEW);
+    saveSoon();
     if (list) renderLayerList();
     if (props) renderProps();
     diag.toggle(!!state.debug);
@@ -150,6 +163,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   function renderPresetSelect() {
     presetSelect.innerHTML = '';
     state.presets.forEach((p) => presetSelect.append(h('option', { value: p.id, selected: p.id === preset.id }, p.name)));
+    routines.refresh();
   }
   function switchPreset(id) {
     if (barMode !== 'normal') (barMode = 'normal'), renderPresetBar();
@@ -206,7 +220,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       put(presetActions, btn('Save', finishRename, 'primary'), btn('Cancel', () => endRename(false)));
     else if (barMode === 'delete')
       put(presetActions,
-        h('span', { class: 'confirm-q' }, `Delete “${preset.name}”?`),
+        h('span', { class: 'confirm-q' }, deleteQuestion()),
         btn('Yes, delete', removePreset, 'danger solid'),
         btn('Cancel', () => setBarMode('normal')));
     else
@@ -217,6 +231,10 @@ export function startEditor({ onData, hasRealData, getLastData }) {
         btn('Delete', () => (state.presets.length === 1 ? say('You need at least one preset.', 'err') : setBarMode('delete')), 'danger'),
         btn('Share', () => ((shareUrl = ''), setBarMode('share'))),
         btn('Import', startImport));
+  }
+  function deleteQuestion() {
+    const n = state.routines.rules.filter((r) => r.show === preset.id).length;
+    return `Delete “${preset.name}”${!n ? '' : n === 1 ? ' and the routine rule that shows it' : ` and the ${n} routine rules that show it`}?`;
   }
   function setBarMode(m) {
     barMode = m;
@@ -247,6 +265,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     if (preset.bg.mediaId) deleteMedia(preset.bg.mediaId).catch(() => {});
     const name = preset.name;
     state.presets = state.presets.filter((p) => p.id !== preset.id);
+    cleanRoutines(state);
     barMode = 'normal';
     switchPreset(state.presets[0].id);
     say(`Deleted “${name}”.`, 'ok');
@@ -582,7 +601,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
     const back = h('div', { class: 'modal-back' });
     back.addEventListener('pointerdown', (e) => e.target === back && close());
     const dialog = h('div', { class: 'modal', role: 'dialog', 'aria-label': 'Alerts for ' + labelOf(l) },
-      h('div', { class: 'modal-head' }, svgIcon('bell'), h('b', {}, 'Alerts'), h('span', { class: 'muted' }, '· ' + labelOf(l)),
+      h('div', { class: 'modal-head' }, svgIcon('bell'), h('b', {}, 'Alerts'), h('span', { class: 'muted' }, `· ${labelOf(l)} · Change how this layer looks`),
         h('span', { class: 'grow' }), closeBtn),
       h('div', { class: 'modal-body' },
         h('div', { class: 'alerts-left' },
@@ -652,7 +671,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       const changed = () => (commit(), draw());
       const num = (key) => h('input', {
         type: 'number', class: 'anum', value: a[key], step: 'any',
-        onchange: (e) => { const v = parseFloat(e.target.value); if (!Number.isNaN(v)) (a[key] = v), changed(); },
+        onchange: (e) => { const v = parseFloat(e.target.value); if (!Number.isNaN(v)) (a[key] = clampAlert(alertMetricOf(l), v)), changed(); e.target.value = a[key]; },
       });
       const op = h('select', {
         class: 'aop',
@@ -925,6 +944,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   rotHandle.addEventListener('pointerup', () => endDrag());
 
   frame.addEventListener('pointerdown', (e) => {
+    if (routines.isLive()) return; // view only
     const bg = preset.bg;
     // With the background selected, dragging anywhere moves it (or rotates it with Shift);
     // a click without dragging selects whatever is underneath.
@@ -1149,7 +1169,7 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   // Wheel = background scale (only with the background selected)
   let wheelT;
   frame.addEventListener('wheel', (e) => {
-    if (selectedId !== BG || preset.bg.source === 'none') return;
+    if (routines.isLive() || selectedId !== BG || preset.bg.source === 'none') return;
     e.preventDefault();
     const bg = preset.bg;
     bg.scale = clamp(+((bg.scale || 1) * Math.exp(-e.deltaY * 0.0015)).toFixed(3), 0.1, 4);
@@ -1163,6 +1183,11 @@ export function startEditor({ onData, hasRealData, getLastData }) {
       if (e.key === 'Escape') alertsWin.close();
       return; // the alerts window is open: no canvas shortcuts (Delete must not remove the layer behind it)
     }
+    if (routines.isOpen()) {
+      if (e.key === 'Escape') routines.close();
+      return;
+    }
+    if (routines.isLive()) return;
     if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
     const d = e.shiftKey ? 10 : 1;
     const moves = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
@@ -1219,37 +1244,21 @@ export function startEditor({ onData, hasRealData, getLastData }) {
   }
   // ---------- startup ----------
 
-  function refreshAll() {
+  function refreshAll({ edit = true } = {}) {
     renderPresetSelect();
     renderPresetBar();
     renderBg();
     renderLayerList();
     renderProps();
-    commit();
+    commit({ edit });
   }
-  refreshAll();
+  refreshAll({ edit: false });
   checkIncoming();
   addEventListener('hashchange', checkIncoming);
   liveBadge.textContent = hasRealData() ? LIVE_TEXT : DEMO_TEXT;
 }
 
 // ---------- DOM helpers ----------
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'class') el.className = v;
-    else if (k === 'style') el.setAttribute('style', v);
-    else if (k in el && typeof v !== 'string') el[k] = v;
-    else el.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c.nodeType ? c : String(c));
-  return el;
-}
-function btn(label, fn, cls = '') {
-  return h('button', { type: 'button', class: 'btn ' + cls, onclick: fn }, label);
-}
 function ibtn(name, title, fn) {
   return h('button', { type: 'button', class: 'ibtn', title, 'aria-label': title, onclick: (e) => { e.stopPropagation(); fn(); } }, svgIcon(name));
 }

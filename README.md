@@ -33,6 +33,10 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
   where *Try a value* simulates the sensor.
 
   ![The alerts window: a preview, the watched sensor and two rules](docs/alerts.png)
+- **Routines:** let the Kraken change presets by itself. Add rules by sensor (*CPU above 85 °C → show "Hot"*) or by time
+  of day (*22:00 to 07:00 → show "Night"*, or a black screen); the first rule that matches wins. When none does, show the
+  selected preset, rotate several in the order you choose, or show a black screen. Routines apply to the whole screen and
+  are not part of any preset, so they are not included in share links.
 - **Editor:** drag to move, handles to resize, snapping with guides (canvas edges and center, other layers),
   Figma-style locking, show/hide, reorder, arrow-key nudging and recent colors.
 - **Presets:** as many as you want. **Share** copies a link that contains the whole preset (nothing is uploaded
@@ -48,10 +52,13 @@ loads it in CAM with one click. To set it up by hand:
 1. Open CAM → **Lighting** → choose the **Web Integration** mode → **Custom** → **Edit**.
 2. Set the URL to `https://solorzajc.github.io/coffeeless/`
 3. The configuration window shows the editor. The Kraken screen shows the active preset and updates as soon as you
-   change something.
+   change something. With Routines on, **Live** shows what the Kraken is showing; editing a preset shows that preset
+   on the Kraken until you go back to Live or close the window.
 
-The first time you open it there are two example presets (animated backgrounds, time, date, sensors and an "alert!"
-label that only appears when the CPU runs hot) and a basic one to start from.
+The first time you open it there are example presets to play with: two with animated backgrounds, sensors and an "alert!"
+label that only appears when the CPU runs hot; a plant that grows in three stages (*Sprout*, *Bud* and *Bloom*); and
+*Night*, *Hot* and *Gaming*. Routines start on, rotating the three plant presets as a demo. Turn them off with the switch
+to show just the preset you select.
 
 Outside of CAM the editor works the same way, using demo sensor data (the badge in the top bar tells you which one you see).
 
@@ -108,6 +115,9 @@ cache headers, so CAM may keep old copies of some files and mix them with new on
 - Kraken view: <http://localhost:8765/?kraken=1> (in a 240×240 window). Add `&debug=1` to show diagnostics.
 
 Both views share `localStorage`, so editing in one updates the other, just like in CAM.
+
+Storage is separate for each address, so to see the app as a new user, open the same server at one you haven't used yet:
+`http://127.0.0.2:8765/`, `http://127.0.0.3:8765/`… Your presets stay where they are, under the original address.
 
 ## License
 

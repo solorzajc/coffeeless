@@ -140,6 +140,8 @@ const ALERT_UNITS = { temp: '°C', percent: '%', ram: '%', freq: 'MHz', power: '
 const ALERT_RANGES = { temp: [20, 110], percent: [0, 100], ram: [0, 100], freq: [0, 6000], power: [0, 400], ramsize: [0, 65536] };
 export const alertUnit = (metricId) => ALERT_UNITS[metricById(metricId).kind] || '';
 export const alertRange = (metricId) => ALERT_RANGES[metricById(metricId).kind] || [0, 100];
+// Keeps a typed limit within what makes sense: percentages 0–100, the rest just not negative.
+export const clampAlert = (metricId, v) => Math.min(alertUnit(metricId) === '%' ? 100 : Infinity, Math.max(0, v));
 // The metric an alert watches: a sensor watches itself unless told otherwise; other layers default to CPU temp.
 export const alertMetricOf = (layer) => layer.alertMetric || (layer.type === 'sensor' ? layer.metric : 'cpu_temp');
 

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="480" height="480">
+<style>@keyframes t{50%{opacity:.15}}.t{animation:t 4s ease-in-out infinite}</style>
+<rect width="240" height="240" fill="#05060f"/>
+<path d="M0 190Q70 160 130 186T240 176V240H0z" fill="#0a0d20"/>
+<circle cx="79.8" cy="40.4" r="0.7" fill="#dfe6ff" opacity="0.45" class="t" style="animation-delay:-0.5s"/>
+<circle cx="193.3" cy="27.5" r="1.6" fill="#dfe6ff" opacity="0.45"/>
+<circle cx="213.4" cy="55.0" r="0.7" fill="#dfe6ff" opacity="0.65"/>
+<circle cx="131.6" cy="19.5" r="1.6" fill="#dfe6ff" opacity="0.45"/>
+<circle cx="222.0" cy="149.8" r="1.6" fill="#dfe6ff" opacity="0.45" class="t" style="animation-delay:-0.6s"/>
+<circle cx="228.6" cy="16.6" r="0.9" fill="#dfe6ff" opacity="0.65"/>
+<circle cx="161.5" cy="29.5" r="1.6" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="48.8" cy="28.2" r="0.7" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="19.6" cy="53.0" r="1.6" fill="#dfe6ff" opacity="0.65" class="t" style="animation-delay:-2.0s"/>
+<circle cx="183.2" cy="112.2" r="1.2" fill="#dfe6ff" opacity="0.65"/>
+<circle cx="137.0" cy="125.7" r="0.9" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="22.7" cy="122.7" r="0.9" fill="#dfe6ff" opacity="0.65" class="t" style="animation-delay:-3.5s"/>
+<circle cx="40.7" cy="117.5" r="0.7" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="85.8" cy="119.2" r="1.2" fill="#dfe6ff" opacity="0.45"/>
+<circle cx="11.1" cy="111.3" r="0.9" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="32.7" cy="19.4" r="0.9" fill="#dfe6ff" opacity="0.45"/>
+<circle cx="174.3" cy="96.7" r="1.2" fill="#dfe6ff" opacity="0.45" class="t" style="animation-delay:-2.4s"/>
+<circle cx="43.9" cy="97.6" r="0.9" fill="#dfe6ff" opacity="0.45"/>
+<circle cx="69.5" cy="100.7" r="0.9" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="40.4" cy="46.2" r="0.9" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="59.2" cy="116.6" r="1.6" fill="#dfe6ff" opacity="0.45" class="t" style="animation-delay:-3.1s"/>
+<circle cx="65.9" cy="6.9" r="1.2" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="223.3" cy="163.4" r="1.6" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="31.1" cy="143.0" r="0.7" fill="#dfe6ff" opacity="0.45"/>
+<circle cx="114.1" cy="32.3" r="1.2" fill="#dfe6ff" opacity="0.65"/>
+<circle cx="195.0" cy="42.8" r="0.7" fill="#dfe6ff" opacity="0.45" class="t" style="animation-delay:-0.6s"/>
+<circle cx="222.8" cy="126.4" r="0.9" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="198.8" cy="124.2" r="0.9" fill="#dfe6ff" opacity="0.65"/>
+<circle cx="183.6" cy="81.2" r="0.9" fill="#dfe6ff" opacity="0.9" class="t" style="animation-delay:-2.5s"/>
+<circle cx="25.3" cy="156.6" r="1.2" fill="#dfe6ff" opacity="0.9" class="t" style="animation-delay:-0.5s"/>
+<circle cx="227.5" cy="96.3" r="1.2" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="131.1" cy="35.9" r="0.7" fill="#dfe6ff" opacity="0.9"/>
+<circle cx="54.1" cy="63.4" r="0.9" fill="#dfe6ff" opacity="0.9" class="t" style="animation-delay:-0.2s"/>
+<mask id="m"><rect width="240" height="240" fill="#fff"/><circle cx="135" cy="68" r="26" fill="#000"/></mask>
+<circle cx="120" cy="78" r="29" fill="#c9cfe8" mask="url(#m)"/>
+</svg>

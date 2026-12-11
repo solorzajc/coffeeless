@@ -2,7 +2,7 @@
 // Used on the Kraken (full screen) and in the editor preview (data received by the configuration window).
 import { activePreset } from './state.js';
 
-// opts: { onData, getLastData, isReal, getState, getMediaStatus, title }
+// opts: { onData, getLastData, isReal, getState, getPreset (default: the active one), getMediaStatus, title }
 export function createDiagnostics(container, opts) {
   const el = document.createElement('div');
   el.className = 'diag';
@@ -22,7 +22,7 @@ export function createDiagnostics(container, opts) {
   function draw() {
     const state = opts.getState();
     const ms = opts.getMediaStatus();
-    const p = activePreset(state);
+    const p = opts.getPreset?.() || activePreset(state);
     const v1 = window.nzxt?.v1 || {};
     const d = opts.getLastData() || {};
     const ago = lastAt ? Math.round((Date.now() - lastAt) / 1000) : null;

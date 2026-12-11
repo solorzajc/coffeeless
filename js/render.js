@@ -55,7 +55,7 @@ export function resolveMediaUrl(url) {
   return { url: u };
 }
 
-export function createRenderer(container, { onMediaStatus: notify } = {}) {
+export function createRenderer(container, { onMediaStatus: notify, now } = {}) {
   let mediaStatus = {};
   const onMediaStatus = (st) => ((mediaStatus = st), notify?.(st));
   const canvas = document.createElement('div');
@@ -189,7 +189,7 @@ export function createRenderer(container, { onMediaStatus: notify } = {}) {
 
   function textOf(l) {
     if (l.type === 'sensor') return formatMetric(l, data);
-    if (l.type === 'clock') return formatClock(l);
+    if (l.type === 'clock') return formatClock(l, now?.());
     return l.text;
   }
   function refreshLive(types) {

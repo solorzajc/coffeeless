@@ -8,6 +8,25 @@ const text = (extra) => ({
   ...extra,
 });
 
+const shape = (extra) => ({
+  type: 'shape', name: 'Shape', rotate: 0, opacity: 1, visible: true, locked: false,
+  shape: 'rect', radius: 8, fill: '#000000', fillOpacity: 1, borderColor: '#ffffff', borderWidth: 0, thickness: 3, cap: 'round',
+  ...extra,
+});
+const background = (color, url = '') => ({
+  source: url ? 'url' : 'none', color, url,
+  mediaId: null, mediaName: '', fit: 'cover', scale: 1, rotate: 0, offsetX: 0, offsetY: 0, opacity: 1,
+});
+// Our own drawings live in assets/; the address is relative, so it works wherever the app is served from.
+const plant = (n, name, bg, color) => ({
+  name, schema: 2, size: 240,
+  bg: background(bg, `assets/plant-${n}.svg`),
+  layers: [text({ type: 'clock', name: 'Time', x: 120, y: 38, clock: 'time', format: 'HHmm', font: 'Fredoka', size: 40, weight: 600, color })],
+});
+
+// Names of the presets that rotate on first run, in order (a demo of Routines).
+export const DEMO_ROTATION = ['Sprout', 'Bud', 'Bloom'];
+
 export const EXAMPLES = [
   {
     name: 'Example',
@@ -58,6 +77,33 @@ export const EXAMPLES = [
         ],
         alertOnly: true,
       }),
+    ],
+  },
+  plant(1, 'Sprout', '#d4f0e4', '#2f7d5b'),
+  plant(2, 'Bud', '#8fd0ee', '#ffffff'),
+  plant(3, 'Bloom', '#ffcfa8', '#b3432f'),
+  {
+    name: 'Night', schema: 2, size: 240,
+    bg: background('#05060f', 'assets/night.svg'),
+    layers: [text({ type: 'clock', name: 'Time', x: 120, y: 152, clock: 'time', format: 'HHmm', font: 'Inter', size: 46, weight: 300, color: '#7d88b8' })],
+  },
+  {
+    name: 'Hot', schema: 2, size: 240,
+    bg: background('#3a0a0c', 'assets/flames.svg'),
+    layers: [
+      shape({ name: 'Ring', shape: 'ellipse', x: 120, y: 120, w: 224, h: 224, fill: '#3a0a0c', fillOpacity: 0, borderColor: '#ff5a4f', borderWidth: 6 }),
+      text({ type: 'text', name: 'Label', x: 120, y: 56, text: 'CPU', font: 'Inter', size: 24, weight: 600, color: '#ffb3ad' }),
+      text({ type: 'sensor', name: 'CPU', x: 120, y: 110, metric: 'cpu_temp', format: 'd0u', unit: 'C', font: 'Inter', size: 74, weight: 700, shadow: 10, shadowColor: '#3a0a0c' }),
+    ],
+  },
+  {
+    name: 'Gaming', schema: 2, size: 240,
+    bg: background('#150b30', 'assets/pixels.svg'),
+    layers: [
+      text({ type: 'text', name: 'Label', x: 120, y: 54, text: 'GPU', font: 'Jersey 10', size: 28, color: '#b79bff' }),
+      text({ type: 'sensor', name: 'GPU temp', x: 120, y: 98, metric: 'gpu_temp', format: 'd0u', unit: 'C', font: 'Jersey 10', size: 80 }),
+      text({ type: 'sensor', name: 'GPU load', x: 120, y: 145, metric: 'gpu_load', format: 'pct0', font: 'Jersey 10', size: 48, color: '#3fe0b0' }),
+      text({ type: 'sensor', name: 'GPU clock', x: 120, y: 178, metric: 'gpu_freq', format: 'mhzu', font: 'Jersey 10', size: 26, color: '#d3c2ff' }),
     ],
   },
 ];

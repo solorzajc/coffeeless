@@ -1,11 +1,13 @@
 // Persistent state: presets in localStorage and uploaded files in IndexedDB.
 // CAM's Kraken browser and configuration browser share the same storage.
 
-import { EXAMPLES } from './examples.js';
+import { EXAMPLES, DEMO_ROTATION } from './examples.js';
 
 const KEY = 'coffeeless.state.v1';
 export const BASE = 240; // logical design size (Kraken Plus: 240×240)
 export const SCHEMA = 2; // preset schema version (see migratePreset)
+
+export const BLACK = '__black'; // built-in black screen that Routines can show (not a preset)
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -80,13 +82,27 @@ export function loadState() {
       const s = JSON.parse(raw);
       if (s && Array.isArray(s.presets) && s.presets.length) {
         s.presets.forEach(migratePreset);
-        return s;
+        return cleanRoutines(s);
       }
     }
   } catch {}
-  // First run: the example presets (the first one active) plus an editable basic one.
-  const presets = [...EXAMPLES.map(fromTemplate), newPreset()];
-  return { version: 1, rev: 0, activeId: presets[0].id, presets };
+  // First run: the example presets (the first one active), with Routines rotating a few of them.
+  const presets = EXAMPLES.map(fromTemplate);
+  const rotate = DEMO_ROTATION.map((name) => presets.find((p) => p.name === name).id);
+  return cleanRoutines({ version: 1, rev: 0, activeId: presets[0].id, presets, routines: { on: true, otherwise: 'rotate', rotate, every: 10 } });
+}
+
+// Routines (see routines.js) are global, not part of any preset. Fills in the defaults and drops what points to presets
+// that no longer exist.
+//   rules: [{ id, type: 'sensor', metric, op, a, b, show } | { id, type: 'time', from, to, show }]
+//   otherwise: 'selected' | 'rotate' | 'black' · rotate: preset ids, in order · every: seconds
+export function cleanRoutines(state) {
+  const r = { on: false, rules: [], otherwise: 'selected', rotate: [], every: 30, ...state.routines };
+  const exists = (id) => state.presets.some((p) => p.id === id);
+  r.rules = r.rules.filter((x) => x.show === BLACK || exists(x.show));
+  r.rotate = r.rotate.filter(exists);
+  state.routines = r;
+  return state;
 }
 
 function fromTemplate(t) {

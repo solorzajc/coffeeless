@@ -245,3 +245,56 @@ input[type='color'] { width: 100%; height: 30px; border: 1px solid var(--line); 
 .sim-row { display: flex; align-items: center; gap: 8px; }
 .sim-row input[type=range] { flex: 1; min-width: 60px; accent-color: var(--accent); }
 .sim-val { font-size: 12px; color: var(--text); min-width: 56px; text-align: right; }
+
+/* ---------- routines ---------- */
+/* presets stacked; the new one fades in on top (same time as FADE in routines.js) */
+.rt-screen { position: absolute; inset: 0; overflow: hidden; background: #000; opacity: 0; }
+.rt-screen.on { opacity: 1; transition: opacity 0.4s; }
+.rt-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 16px 0; padding: 7px 8px 7px 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.rt-strip > .svgi { width: 18px; height: 18px; color: var(--accent); }
+.rt-strip b { font-weight: 600; }
+.switch { position: relative; width: 32px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: #101014; cursor: pointer; flex: none; }
+.switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform 0.15s; }
+.switch[aria-checked='true'] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked='true']::after { transform: translateX(14px); background: #fff; }
+/* Editing / Live, above the main preview (no z-index: the toolbar tooltips must cover it) */
+.rt-livebar { width: 360px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.rt-livebar .seg-btn { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-livebar .seg-btn:last-child { display: inline-flex; flex: none; width: 90px; }
+.rt-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-msg b { color: var(--text); font-weight: 600; }
+.rt-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.seg-btn.on .rt-dot { background: #46d17a; }
+.rt-live { position: absolute; left: 0; top: 0; width: 360px; height: 360px; isolation: isolate; overflow: hidden; background: #000; }
+.frame.rt-islive .cl-layer { cursor: default; }
+.frame.rt-islive :is(.selbox, .rot-handle) { display: none; }
+/* window (shares the look of the alerts one) */
+.rt-preview { position: relative; }
+.rt-why { display: flex; flex-direction: column; min-height: 37px; }
+.rt-sims { display: flex; flex-direction: column; gap: 6px; width: 200px; }
+input[type='time'] { background: #101014; border: 1px solid var(--line); border-radius: 6px; }
+.alert-line .rt-time { flex: none; width: auto; padding: 3px 6px; font-size: 12px; }
+.alert-line .rt-metric { flex: none; width: 104px; padding: 4px; font-size: 12px; }
+.alert-line .rt-metric ~ .aop { width: 80px; }
+.alert-line .rt-metric ~ .anum { width: 54px; }
+.rt-clock { display: inline-flex; color: var(--muted); }
+.rt-then { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.alert-line .rt-show { width: 112px; padding: 4px; font-size: 12px; }
+.rt-show.builtin { color: var(--muted); font-style: italic; }
+.rt-show :is(option, optgroup) { color: var(--text); font-style: normal; }
+.rt-note { font-size: 11px; color: var(--muted); padding: 4px 2px 1px 38px; }
+.rt-other { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rt-other.on .adot { background: #46d17a; border-color: #46d17a; }
+.rt-other .rt-mode { width: auto; padding: 4px 6px; font-size: 12px; }
+.rt-other .anum { width: 56px; padding: 4px 6px; font-size: 12px; }
+.rt-chips { touch-action: none; }
+.rt-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 180px; padding: 4px 9px 4px 5px; background: #121216;
+  border: 1px solid var(--line); border-radius: 6px; font-size: 12px; cursor: grab; user-select: none; }
+.rt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-chip.now { border-color: #46d17a; }
+.rt-chip.lifted { border-color: var(--accent); background: #24242c; cursor: grabbing; }
+.rt-chip.add { padding: 4px 9px; background: none; border-style: dashed; color: var(--muted); cursor: pointer; }
+.rt-chip.add:hover { color: var(--text); border-color: var(--accent); }
+.rt-n { flex: none; width: 18px; height: 18px; border-radius: 4px; background: var(--accent); color: #fff; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 11px; font-weight: 600; }
