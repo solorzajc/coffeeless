@@ -8,14 +8,12 @@ resolution CAM reports, so other Kraken LCDs should work too.
 No build step, no server, no accounts and no analytics: just HTML, CSS and JavaScript served from GitHub Pages.
 
 <p align="center">
-  <img src="docs/preview.png" alt="A coffeeless screen: animated landscape background with the time, date, GPU power and CPU temperature" width="300">
+  <img src="docs/presets.png" alt="Six of the included presets: a plant in three stages with a clock, a night sky, a CPU temperature over flames and GPU sensors over a pixel gradient" width="640">
 </p>
-
-![The coffeeless editor running inside NZXT CAM](docs/in-cam.png)
 
 ## Features
 
-![Editing a layer: live preview on the left, its properties on the right](docs/editor.png)
+![The editor: live preview on the left, background and layers on the right](docs/editor.png)
 
 - **Full square render.** Nothing is cropped to a circle; the round guide in the editor is only a visual aid.
 - **Background:** a solid color, a URL (GIF, image, MP4/WebM) or a file from your PC, with scale, rotation, offset and opacity.
@@ -37,6 +35,8 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
   of day (*22:00 to 07:00 → show "Night"*, or a black screen); the first rule that matches wins. When none does, show the
   selected preset, rotate several in the order you choose, or show a black screen. Routines apply to the whole screen and
   are not part of any preset, so they are not included in share links.
+
+  ![The Routines window: a sensor rule, a time rule and three presets that rotate when no rule matches](docs/routines.png)
 - **Editor:** drag to move, handles to resize, snapping with guides (canvas edges and center, other layers),
   Figma-style locking, show/hide, reorder, arrow-key nudging and recent colors.
 - **Presets:** as many as you want. **Share** copies a link that contains the whole preset (nothing is uploaded
@@ -47,7 +47,11 @@ No build step, no server, no accounts and no analytics: just HTML, CSS and JavaS
 
 **[Open in NZXT CAM ↗](https://cam-redirect.nzxt.com/action/load-web-integration?url=https://solorzajc.github.io/coffeeless/)**
 (or [NZXT CAM Beta ↗](https://cam-beta-redirect.nzxt.com/action/load-web-integration?url=https://solorzajc.github.io/coffeeless/))
-loads it in CAM with one click. To set it up by hand:
+loads it in CAM with one click.
+
+![The coffeeless editor running inside NZXT CAM](docs/in-cam.png)
+
+To set it up by hand:
 
 1. Open CAM → **Lighting** → choose the **Web Integration** mode → **Custom** → **Edit**.
 2. Set the URL to `https://solorzajc.github.io/coffeeless/`
